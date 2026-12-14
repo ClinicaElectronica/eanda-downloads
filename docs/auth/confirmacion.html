@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>EANDA · Regresa al juego</title>
+<script>
+(function(){
+  // Never send, store, display or exchange the provider credentials.
+  var url=new URL(window.location.href);
+  var fragment=new URLSearchParams(url.hash.slice(1));
+  var recovery=fragment.get('type')==='recovery';
+  var failed=fragment.has('error')||fragment.has('error_code')||url.searchParams.has('error')||url.searchParams.has('error_code');
+  history.replaceState(null,'',url.pathname);
+  window.addEventListener('DOMContentLoaded',function(){
+    if(failed){
+      document.getElementById('heading').textContent='Revisa tu confirmación';
+      document.getElementById('message').textContent='El enlace podría haber caducado o haber sido utilizado. Regresa al juego y, si no puedes iniciar sesión, solicita otro correo.';
+    }else if(recovery){
+      document.getElementById('heading').textContent='Recupera tu cuenta desde EANDA';
+      document.getElementById('message').textContent='Regresa al juego, solicita otro correo de recuperación y copia el enlace sin abrirlo. Pégalo en la ventana de recuperación del juego.';
+    }
+  });
+}());
+</script>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#20506b,#0b2238 65%);color:#fff3dc;font:16px system-ui,sans-serif}
+main{width:min(100%,520px);border:1px solid #d5aa54;border-radius:20px;padding:36px 26px;background:#102e45;text-align:center;box-shadow:0 20px 70px #0005}small{color:#e6bc68;font-weight:700;letter-spacing:2px}h1{font-size:clamp(26px,6vw,36px);line-height:1.15;color:#f5d18c}p{line-height:1.55}.mark{font-size:42px;color:#edc66d;line-height:1}.tip{font-size:13px;color:#bfd0d9;border-top:1px solid #ffffff20;padding-top:18px;margin-top:24px}a{display:inline-block;color:#eed08c;margin-top:8px}
+</style>
+</head>
+<body><main><div class="mark" aria-hidden="true">◆</div><small>EXPANSIÓN Y LEALTAD</small>
+<h1 id="heading">Regresa a tu imperio</h1>
+<p id="message">Si acabas de confirmar tu correo, vuelve a EANDA e inicia sesión con tu contraseña. El juego comprobará que la cuenta esté activada.</p>
+<p class="tip">Si solicitaste recuperar tu contraseña, copia el enlace de un correo nuevo sin abrirlo y pégalo dentro del juego. No compartas enlaces ni códigos.</p>
+<a href="https://eanda-strategy-commons.lovable.app/" rel="noreferrer">Página oficial de EANDA</a></main></body>
+</html>
