@@ -5,23 +5,57 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src https://c--bac1e9d1-604c-4cfe-9309-22eeda95f649-prod.lovable.cloud">
 <title>EANDA · Regresa al juego</title>
 <script>
 (function(){
-  // Never send, store, display or exchange the provider credentials.
+  // Provider bearer token stays in browser memory only. Use it exclusively to
+  // verify the confirmed identity at the fixed game authentication origin.
+  // Never send the refresh token, log credentials, or persist a browser session.
   var url=new URL(window.location.href);
   var fragment=new URLSearchParams(url.hash.slice(1));
-  var recovery=fragment.get('type')==='recovery';
+  var type=fragment.get('type')||'';
   var failed=fragment.has('error')||fragment.has('error_code')||url.searchParams.has('error')||url.searchParams.has('error_code');
+  var access=fragment.get('access_token')||'';
   history.replaceState(null,'',url.pathname);
-  window.addEventListener('DOMContentLoaded',function(){
+  fragment=null;url=null;
+  window.addEventListener('DOMContentLoaded',async function(){
+    var heading=document.getElementById('heading'),message=document.getElementById('message'),mark=document.getElementById('mark'),tip=document.getElementById('tip');
+    function show(title,description,icon,detail){
+      heading.textContent=title;message.textContent=description;mark.textContent=icon;tip.textContent=detail;
+    }
+    var advice='Si no puedes iniciar sesión, solicita un nuevo correo desde Recuperar cuenta.';
     if(failed){
-      document.getElementById('heading').textContent='Revisa tu confirmación';
-      document.getElementById('message').textContent='El enlace podría haber caducado o haber sido utilizado. Regresa al juego y, si no puedes iniciar sesión, solicita otro correo.';
-    }else if(recovery){
-      document.getElementById('heading').textContent='Recupera tu cuenta desde EANDA';
-      document.getElementById('message').textContent='Regresa al juego, solicita otro correo de recuperación y copia el enlace sin abrirlo. Pégalo en la ventana de recuperación del juego.';
+      access='';
+      show('Revisa tu confirmación','El enlace puede haber caducado o ya haberse utilizado. Intenta iniciar sesión en EANDA.','!',advice);
+      return;
+    }
+    if(type==='recovery'){
+      access='';
+      show('Recupera tu cuenta desde EANDA','Solicita un nuevo correo de recuperación, copia su enlace sin abrirlo y pégalo en la ventana de recuperación del juego.','◆','No compartas el enlace con nadie.');
+      return;
+    }
+    if((type!==''&&type!=='signup'&&type!=='email')||access.length<20||access.length>8192||!/^[A-Za-z0-9._-]+$/.test(access)){
+      access='';
+      show('Regresa a tu imperio','Vuelve a EANDA e inicia sesión. El juego comprobará si tu correo ya está confirmado.','◆',advice);
+      return;
+    }
+    show('Confirmando tu cuenta…','Estamos comprobando la activación de tu correo.','◆','No necesitas copiar ni pegar nada en el juego.');
+    var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},8000);
+    try{
+      var response=await fetch("https://c--bac1e9d1-604c-4cfe-9309-22eeda95f649-prod.lovable.cloud/auth/v1/user",{
+        method:'GET',headers:{apikey:"sb_publishable_Gs-EagXa-W17sO5daKGtNA_lNERR5QD",Authorization:'Bearer '+access,Accept:'application/json'},
+        credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal
+      });
+      access='';
+      if(!response.ok)throw new Error('Unconfirmed');
+      var user=await response.json();
+      if(!user||typeof user.id!=='string'||typeof user.email_confirmed_at!=='string'||!Number.isFinite(Date.parse(user.email_confirmed_at)))throw new Error('Unconfirmed');
+      show('¡Bienvenido, comandante!','Tu cuenta ha sido activada correctamente. Ya puedes volver a EANDA e iniciar sesión con tu correo y contraseña.','✓','Tu imperio te espera. Puedes cerrar esta página.');
+    }catch(_error){
+      show('Regresa a tu imperio','No pudimos comprobar la activación desde esta página. Vuelve al juego e intenta iniciar sesión.','◆',advice);
+    }finally{
+      access='';clearTimeout(timer);
     }
   });
 }());
@@ -31,9 +65,9 @@
 main{width:min(100%,520px);border:1px solid #d5aa54;border-radius:20px;padding:36px 26px;background:#102e45;text-align:center;box-shadow:0 20px 70px #0005}small{color:#e6bc68;font-weight:700;letter-spacing:2px}h1{font-size:clamp(26px,6vw,36px);line-height:1.15;color:#f5d18c}p{line-height:1.55}.mark{font-size:42px;color:#edc66d;line-height:1}.tip{font-size:13px;color:#bfd0d9;border-top:1px solid #ffffff20;padding-top:18px;margin-top:24px}a{display:inline-block;color:#eed08c;margin-top:8px}
 </style>
 </head>
-<body><main><div class="mark" aria-hidden="true">◆</div><small>EXPANSIÓN Y LEALTAD</small>
+<body><main><div id="mark" class="mark" aria-hidden="true">◆</div><small>EXPANSIÓN Y LEALTAD</small>
 <h1 id="heading">Regresa a tu imperio</h1>
-<p id="message">Si acabas de confirmar tu correo, vuelve a EANDA e inicia sesión con tu contraseña. El juego comprobará que la cuenta esté activada.</p>
-<p class="tip">Si solicitaste recuperar tu contraseña, copia el enlace de un correo nuevo sin abrirlo y pégalo dentro del juego. No compartas el enlace con nadie.</p>
+<p id="message">Vuelve a EANDA e inicia sesión con tu correo y contraseña. El juego comprobará si la cuenta está activada.</p>
+<p id="tip" class="tip">Si no puedes iniciar sesión, solicita un nuevo correo desde Recuperar cuenta.</p>
 <a href="https://eanda-strategy-commons.lovable.app/" rel="noreferrer">Página oficial de EANDA</a></main></body>
 </html>
