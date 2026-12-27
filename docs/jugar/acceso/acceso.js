@@ -256,6 +256,39 @@ var Acceso = (function() {
 		}
 	}
 
+	// ---------- avisos y consejos mientras carga ----------
+	/** Solo dicen lo que el juego hace de verdad. a = aviso, c = consejo; [español, inglés]. La primera vez en este equipo se empieza por el aviso de la descarga. **/
+	var consejos = (function() {
+		var enApp = !!window.EANDA_APP, u = navigator.userAgent, iphone = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1), movil = enApp || iphone || /Android|Mobile/i.test(u), nueva = !lee('eanda_visitado'), l = [];
+		function a(es, en) { l.push(['Aviso', 'Notice', es, en]); }
+		function c(es, en) { l.push(['Consejo', 'Tip', es, en]); }
+		if (!enApp) {
+			if (nueva) a('Es la primera vez que abres el juego aquí: se descargan todos los gráficos y puede tardar unos minutos. Las próximas veces abrirá mucho más rápido.', 'This is your first time opening the game here: all the graphics are being downloaded and it may take a few minutes. It will open much faster next time.');
+			a('No cierres ni recargues esta página mientras carga. La isla aparece sola cuando está completa.', 'Do not close or reload this page while it loads. Your island appears by itself once it is complete.');
+			a('Juega con tu cuenta en un solo dispositivo a la vez. Tu partida se guarda sola en el servidor y puedes continuarla en otro.', 'Play with your account on one device at a time. Your game is saved on the server by itself and you can continue it on another device.');
+			if (!movil) a('¿Va lento? Usa una versión reciente de Chrome, Edge o Safari, cierra otras pestañas y activa la aceleración por hardware del navegador.', 'Running slow? Use a recent version of Chrome, Edge or Safari, close other tabs and turn on hardware acceleration in your browser.');
+			else a('¿Va lento? Cierra otras pestañas y aplicaciones, y elige «Fluidos» en Gráficos, en la pantalla de inicio.', 'Running slow? Close other tabs and apps, and choose "Fluidos" under Gráficos on the start screen.');
+			if (iphone) c('Para jugar sin las barras del navegador, usa Compartir y «Agregar a pantalla de inicio».', 'To play without the browser bars, use Share and "Add to Home Screen".');
+			if (!movil) c('El botón de pantalla completa está arriba a la derecha. Con la tecla Esc vuelves a la ventana.', 'The full screen button is at the top right. Press Esc to go back to the window.');
+		} else {
+			a('Sin iniciar sesión, tu partida se guarda solo en este teléfono. Con tu cuenta juegas en línea y continúas en el navegador.', 'Without signing in, your game is saved only on this phone. With your account you play online and can continue in the browser.');
+		}
+		if (movil) {
+			c('Un toque elige un edificio y el segundo toque lo usa.', 'One tap selects a building and the second tap uses it.');
+			c('Acerca o aleja tu isla con dos dedos.', 'Zoom your island in or out with two fingers.');
+		} else c('Acerca o aleja tu isla con la rueda del ratón.', 'Zoom your island in or out with the mouse wheel.');
+		c('Antes de una batalla, revisa contra qué enemigos es eficaz cada unidad y elige las que más convienen.', 'Before a battle, check which enemies each unit is strong against and pick the best ones.');
+		var i = 0, reloj = null;
+		function poner(d) { var x = l[i], en = idioma == 'en'; d.textContent = ''; nodo('b', '', d).textContent = x[en ? 1 : 0]; nodo('span', '', d).textContent = x[en ? 3 : 2]; }
+		return function() {
+			clearInterval(reloj);
+			var d = nodo('div', 'consejo', raiz);
+			poner(d);
+			reloj = setInterval(function() { if (!d.isConnected) return clearInterval(reloj); i = (i + 1) % l.length; poner(d); }, 8000);
+			return d;
+		};
+	})();
+
 	function pantallaCarga() {
 		raiz.textContent = '';
 		var w = raiz.clientWidth, h = raiz.clientHeight, v = vertical(), f = escalaVertical(w, h), lado, cx = w / 2, cy, m = Math.min(w, h);
@@ -265,7 +298,10 @@ var Acceso = (function() {
 			lado = Math.min(941 * f * 0.112, h * 0.11); cy = (h - 1672 * f) / 2 + 1672 * f * 0.861;
 		} else { ponLogo(w, h); lado = Math.min(76, Math.max(18, m * 0.105)); cy = h * 0.78; }
 		var letra = Math.round(Math.min(39, Math.max(14, m * 0.043))), alto = Math.max(letra * 2.1, h * 0.06);
-		cy = Math.min(cy, h - h * 0.025 - alto - lado * 0.65);
+		// El consejo va abajo; la rueda y su texto, encima.
+		var caja = consejos(), abajo = Math.max(10, h * 0.02);
+		caja.style.fontSize = Math.min(19, Math.max(12.5, m * 0.027)) + 'px'; caja.style.bottom = 'max(' + abajo + 'px, env(safe-area-inset-bottom))';
+		cy = Math.min(cy, h - abajo - caja.offsetHeight - alto - lado * 0.65 - h * 0.01);
 		var d = Math.min(2, window.devicePixelRatio || 1);
 		var rueda = nodo('canvas', 'rueda', raiz); rueda.width = rueda.height = Math.round(lado * d); lugar(rueda, cx - lado / 2, cy - lado / 2, lado, lado);
 		var t = nodo('div', 'texto blanco carga', raiz); t.style.fontSize = letra + 'px'; t.style.overflow = 'visible'; t.setAttribute('role', 'status'); t.textContent = etiqueta;
@@ -300,7 +336,7 @@ var Acceso = (function() {
 			enlace: function(m, y, h, accion) { var b = nodo('button', 'enlace', forma.caja); b.type = 'button'; b.textContent = m; b.style.fontSize = '24px'; b.onclick = accion; lugar(b, 38, y, 624, h); },
 			pintar: function() {
 				var viejo = raiz.querySelector('.sombra'); if (viejo) viejo.remove();
-				var s = nodo('div', 'sombra', raiz), w = raiz.clientWidth, h = raiz.clientHeight, f = Math.min((w - 24) / 700, (h - 24) / alto);
+				var s = nodo('div', 'sombra', raiz), w = raiz.clientWidth, h = raiz.clientHeight, f = Math.min((w - 24) / 700, (h - 24) / alto, Math.max(1, h / 800));
 				forma.caja = nodo('div', 'tabla forma', s); forma.caja.setAttribute('role', 'dialog'); forma.caja.setAttribute('aria-label', titulo);
 				lugar(forma.caja, 0, 0, 700, alto).style.transform = 'translate(' + (w - 700 * f) / 2 + 'px,' + (h - alto * f) / 2 + 'px) scale(' + f + ')';
 				lugar(nodo('div', 'borde', forma.caja), 3, 3, 688, alto - 12);
@@ -477,7 +513,7 @@ var Acceso = (function() {
 		if (idioma == 'en') return;
 		var a = await Promise.all([json('./idiomas/' + idioma + '.json'), json('./idiomas/' + idioma + '_auto.json')]);
 		if (!a[0] && !a[1]) return;
-		window.EANDA_IDIOMA = { codigo: idioma, textos: Object.assign({}, (a[1] || {}).textos, (a[0] || {}).textos), formas: Object.assign({}, (a[1] || {}).formas, (a[0] || {}).formas) };
+		window.EANDA_IDIOMA = { codigo: idioma, computadora: (a[0] || {}).computadora, textos: Object.assign({}, (a[1] || {}).textos, (a[0] || {}).textos), formas: Object.assign({}, (a[1] || {}).formas, (a[0] || {}).formas) };
 	}
 
 	async function abrir() {
@@ -534,40 +570,49 @@ var Acceso = (function() {
 		var normal = HTMLCanvasElement.prototype.getContext;
 		HTMLCanvasElement.prototype.getContext = function(t) { return /webgl/.test(t) ? null : normal.apply(this, arguments); };
 	}
-	/** Si algo se atora al abrir, se dice y se ofrece volver a intentar, en vez de esperar para siempre. **/
+	/** Si algo se atora al abrir, se dice y se ofrece volver a intentar, en vez de esperar para siempre. Mientras sigan llegando archivos no se ofrece. **/
 	function vigilar() {
-		setTimeout(function() {
-			if (terminado || raiz.querySelector('.sombra')) return;
+		var desde = performance.now();
+		(function mirar() {
+			if (terminado || raiz.querySelector('.sombra,.otra')) return;
+			var t = performance.now() - desde;
+			if (t < 60000 || (Descarga.quieta() < 25000 && t < 300000)) return setTimeout(mirar, 1000);
 			var b = nodo('button', 'boton orilla otra', raiz);
 			b.type = 'button'; b.textContent = 'Está tardando. Reintentar'; b.onclick = otraVez;
-		}, 75000);
+			var c = raiz.querySelector('.consejo'); if (c) c.remove();
+		})();
 	}
 	function otraVez() { if (Nube.activa()) Nube.recargar(); else location.reload(); }
 
-	/** Espera a que esten todos los graficos de la isla y la dibuja una vez detras de esta pantalla: aparece ya completa. **/
+	/**
+		Espera a que haya llegado todo lo de la isla y la dibuja una vez detras de esta pantalla: aparece ya completa.
+		Cada archivo se pide en dos partes y entre una y otra no hay nada en camino: por eso debe pasar un rato sin pedir nada.
+		No hay tiempo limite mientras sigan llegando archivos.
+	**/
 	function asentar() {
-		var inicio = performance.now(), quieto = 0, meta = -1, vueltas = 0, libre = false;
-		window.EANDA_LIBRE = function() { if (vueltas > 3) libre = true; };
+		var inicio = performance.now(), quieto = 0, cuadros = 0, meta = -1, destapada = 0, dicho = 0;
 		(function mirar() {
-			var t = performance.now();
-			vueltas++;
+			var t = performance.now(), faltan = Math.max(Descarga.enCamino(), window.EANDA_PENDIENTES || 0);
 			if (window.Howler && (Howler._howls || []).some(function(h) { return h._duration > 20 && h.playing(); })) sonidos.terminar();
 			// Todavia tapada: se espera a que no falte ningun dibujo. Ya destapada: a que se dibuje dos veces (la primera prepara todo).
 			if (meta < 0) {
-				quieto = window.EANDA_PENDIENTES > 0 ? 0 : quieto + 1;
-				if (libre || (quieto > 3 && vueltas > 6) || t - inicio > 15000) {
-					window.EANDA_LIBRE = null;
+				if (faltan) { quieto = t; cuadros = 0; } else { quieto = quieto || t; cuadros++; }
+				if (faltan && t - inicio > 3000 && t - dicho > 500) { dicho = t; decir('Preparando tu isla… Faltan ' + faltan + ' archivos'); }
+				if (cuadros > 8 && t - quieto > 350) {
+					if (Descarga.faltantes().length) return Acceso.fallo('Faltó descargar una parte del juego. Revisa tu conexión y vuelve a intentar.');
+					if (dicho) decir('Preparando tu isla…');
 					if (!window.EANDA_DESTAPAR) return quitar();
-					meta = window.EANDA_CUADROS() + 2;
+					meta = window.EANDA_CUADROS() + 2; destapada = t;
 					window.EANDA_DESTAPAR();
 				}
-			} else if (window.EANDA_CUADROS() >= meta || t - inicio > 30000) return quitar();
+			} else if (window.EANDA_CUADROS() >= meta || t - destapada > 15000) return quitar();
 			requestAnimationFrame(mirar);
 		})();
 	}
 	function quitar() {
 		if (terminado) return;
 		terminado = true;
+		pon('eanda_visitado', '1');
 		sonidos.terminar();
 		raiz.classList.add('fuera');
 		setTimeout(function() { raiz.remove(); }, 500);

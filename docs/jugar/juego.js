@@ -1854,7 +1854,7 @@ ApplicationMain.main = function() {
 };
 ApplicationMain.create = function(config) {
 	var app = new openfl_display_Application();
-	app.meta.h["build"] = "38";
+	app.meta.h["build"] = "39";
 	app.meta.h["company"] = "EANDA";
 	app.meta.h["file"] = "juego";
 	app.meta.h["name"] = "Empires";
@@ -268490,7 +268490,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 58871;
+	this.version = 928184;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -330617,7 +330617,10 @@ rte_Idioma.traducir = function(texto,formas) {
 	if(rte_Idioma.cargar() == null || texto == null || texto == "") {
 		return texto;
 	}
-	var nuevo = rte_Idioma.buscar("textos",texto);
+	var nuevo = rte_Pantalla.movil ? null : rte_Idioma.buscar("computadora",texto);
+	if(nuevo == null) {
+		nuevo = rte_Idioma.buscar("textos",texto);
+	}
 	if(nuevo == null) {
 		var suelto = Reflect.field(formas,"singular");
 		if(suelto != null) {
@@ -330738,6 +330741,9 @@ var rte_Pantalla = function() { };
 $hxClasses["rte.Pantalla"] = rte_Pantalla;
 rte_Pantalla.__name__ = "rte.Pantalla";
 rte_Pantalla.leer = function() {
+	if(!rte_Pantalla.movil) {
+		return 0;
+	}
 	var v = null;
 	try {
 		v = Std.parseInt(window.localStorage.getItem("eanda_orientacion"));
@@ -330769,24 +330775,26 @@ rte_Pantalla.zona = function() {
 };
 rte_Pantalla.aplicar = function() {
 	var app = Reflect.field(window,"EANDA_APP");
-	var e = rte_Pantalla.zona();
 	if(app != null) {
 		app.orientar(rte_Pantalla.modo);
-		return;
+	} else if(!rte_Pantalla.movil) {
+		window.document.addEventListener("fullscreenchange",rte_Pantalla.cambio);
 	}
-	if(rte_Pantalla.tactil()) {
-		try { screen.orientation.lock((rte_Pantalla.modo == 1 ? "landscape" : rte_Pantalla.modo == 2 ? "portrait" : "any")).catch(function() {}); } catch (e) {}
-		return;
-	}
-	var w = window.innerWidth;
-	var h = window.innerHeight;
-	e.style.margin = "0 auto";
-	e.style.width = rte_Pantalla.modo == 2 && w > h * 0.5625 ? Math.round(h * 0.5625) + "px" : "100%";
+};
+rte_Pantalla.completa = function() {
+	return !!(document.fullscreenElement || document.webkitFullscreenElement);
+};
+rte_Pantalla.cambio = function(_) {
+	window.dispatchEvent(new Event("resize"));
+	zlabs_Zlab.get_mainStage().dispatchEvent(new openfl_events_FullScreenEvent("fullScreen",false,false,rte_Pantalla.completa()));
 };
 rte_Pantalla.tactil = function() {
 	return window.matchMedia("(pointer: coarse)").matches;
 };
 rte_Pantalla.icono = function(boton) {
+	if(!rte_Pantalla.movil) {
+		return;
+	}
 	openfl_display_BitmapData.loadFromFile("acceso/girar.png").onComplete(function(d) {
 		var b = new openfl_display_Bitmap(d,1,true);
 		var r = boton.getBounds(boton);
@@ -330843,15 +330851,38 @@ rte_Pantalla.regresar = function(aviso) {
 	k.set_alpha(1);
 };
 rte_Pantalla.girar = function() {
+	if(!rte_Pantalla.movil) {
+		var d = document, e = d.documentElement; try { var r = rte_Pantalla.completa() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (e.requestFullscreen || e.webkitRequestFullscreen).call(e); if (r && r.catch) r.catch(function() {}); } catch (x) {}
+		if(!document.documentElement.requestFullscreen) {
+			haxe_Timer.delay(function() {
+				rte_Pantalla.cambio();
+			},700);
+		}
+		return;
+	}
 	rte_Pantalla.modo = rte_Pantalla.vertical() ? 1 : 2;
 	try {
 		window.localStorage.setItem("eanda_orientacion",Std.string(rte_Pantalla.modo));
 	} catch( _g ) {
 		haxe_NativeStackTrace.lastError = _g;
 	}
-	rte_Pantalla.aplicar();
+	if(Reflect.field(window,"EANDA_APP") != null) {
+		rte_Pantalla.aplicar();
+	} else {
+		(async function(o, avisar) { var e = document.documentElement; try { if (!document.fullscreenElement) await e.requestFullscreen(); await screen.orientation.lock(o); } catch (x) { avisar(); } })((rte_Pantalla.modo == 1 ? "landscape" : "portrait"), rte_Pantalla.manual);
+	}
 	window.dispatchEvent(new Event("resize"));
 	zlabs_Zlab.get_mainStage().dispatchEvent(new openfl_events_FullScreenEvent("fullScreen",false,false,true));
+};
+rte_Pantalla.manual = function() {
+	var d = window.document.createElement("div");
+	d.style.cssText = "position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:9;max-width:80%;padding:10px 16px;border-radius:10px;background:#0e2242f0;color:#fff;font:bold 15px sans-serif;text-align:center;pointer-events:none";
+	var tmp = rte_Idioma.enEspanol() ? "Este navegador no deja girar la pantalla desde el juego. Gira tu teléfono con la rotación automática activada." : "This browser does not let the game rotate the screen. Turn your phone with auto-rotate on.";
+	d.textContent = tmp;
+	window.document.body.appendChild(d);
+	haxe_Timer.delay(function() {
+		d.remove();
+	},4500);
 };
 var rte_PeleaConAmigos = function() { };
 $hxClasses["rte.PeleaConAmigos"] = rte_PeleaConAmigos;
@@ -333404,9 +333435,6 @@ rte_graficos_Graficos.seguir = function() {
 rte_graficos_Graficos.pendientes = function(n) {
 	var w = window;
 	w.EANDA_PENDIENTES = (w.EANDA_PENDIENTES == null ? 0 : w.EANDA_PENDIENTES) + n;
-	if(w.EANDA_PENDIENTES == 0 && w.EANDA_LIBRE != null) {
-		w.EANDA_LIBRE();
-	}
 };
 rte_graficos_Graficos.letras = function(v) {
 	var s = "";
@@ -333442,13 +333470,14 @@ rte_graficos_Graficos.cargar = function(url,listo,error) {
 		listo(rte_graficos_Graficos.listas.h[url]);
 		return;
 	}
-	rte_graficos_Graficos.pendientes(1);
+	var cuenta = url.indexOf("/sound/") >= 0 ? 0 : 1;
+	rte_graficos_Graficos.pendientes(cuenta);
 	var bien = function(l) {
-		rte_graficos_Graficos.pendientes(-1);
+		rte_graficos_Graficos.pendientes(-cuenta);
 		listo(l);
 	};
 	var mal = function(e) {
-		rte_graficos_Graficos.pendientes(-1);
+		rte_graficos_Graficos.pendientes(-cuenta);
 		error(e);
 	};
 	var texto = null;
@@ -378068,6 +378097,7 @@ rte_Nitido.internas = [273,276,281,284,289,296,307,310,315,318,323,364,413,418,4
 rte_Nitido.sueltas = ["Campaign01_BattleMap_79","Campaign02_BattleMap_79","SurvivorMode_62","SurvivorMode_62_01","SurvivorMode_62_02","SurvivorMode_62_03","SurvivorMode_62_04","SurvivorMode_62_05","SurvivorMode_62_06"];
 rte_Nitido.listas = new haxe_ds_StringMap();
 rte_Pantalla.MEMORIA = "eanda_orientacion";
+rte_Pantalla.movil = !!window.EANDA_APP || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 rte_Pantalla.modo = rte_Pantalla.leer();
 rte_Pantalla.corrido = new haxe_ds_ObjectMap();
 rte_PeleaConAmigos.ANCHO = 660.0;

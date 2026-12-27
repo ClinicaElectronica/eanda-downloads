@@ -6,6 +6,35 @@
 var Descarga = (function() {
 	var V = new URL(document.currentScript.src).searchParams.get('v') || '', avisar = null, hecho = 0, total = 0, fin = null, puesto = false;
 
+	/*
+		Todo lo que el juego tiene pedido (dibujos, ventanas, datos). La pantalla de carga no se quita mientras algo siga en camino.
+		Los sonidos no cuentan: se adelantan en segundo plano.
+	*/
+	var camino = 0, movido = performance.now(), faltantes = {};
+	(function() {
+		var p = XMLHttpRequest.prototype, abre = p.open, envia = p.send;
+		p.open = function(v, u) { this._ruta = String(u).split('?')[0]; return abre.apply(this, arguments); };
+		p.send = function() {
+			var x = this, r = x._ruta || '';
+			if (!/\/sound\/|\.mp3$|\.ogg$/i.test(r) && !/^https?:/.test(r)) {
+				camino++; movido = performance.now();
+				x.addEventListener('progress', function() { movido = performance.now(); });
+				var fin = false;
+				// El juego suelta cada pedido en cuanto lo recibe y entonces el navegador ya no avisa "loadend": se mira antes que el (true).
+				function acabo() {
+					if (fin || (x.readyState != 4 && x.readyState != 0)) return;
+					fin = true; camino--; movido = performance.now();
+					if (x.readyState == 0) return;
+					// 404: el paquete original no trae ese archivo. Sin respuesta o error del servidor: fue la conexion.
+					if (x.status == 0 || x.status >= 500 || x.status == 429) faltantes[r] = true; else delete faltantes[r];
+				}
+				x.addEventListener('readystatechange', acabo, true);
+				x.addEventListener('abort', acabo);
+			}
+			return envia.apply(this, arguments);
+		};
+	})();
+
 	function espera(ms) { return new Promise(function(f) { setTimeout(f, ms); }); }
 	function ponJuego() {
 		if (puesto) return;
@@ -61,6 +90,10 @@ var Descarga = (function() {
 
 	return {
 		version: V,
+		/** Cuantos archivos siguen en camino, hace cuanto que no llega nada y cuales no se pudieron bajar. **/
+		enCamino: function() { return camino; },
+		quieta: function() { return performance.now() - movido; },
+		faltantes: function() { return Object.keys(faltantes); },
 		/** Empieza (o vuelve a intentar) la descarga. **/
 		empezar: function() {
 			if (!V) { ponJuego(); return fin = Promise.resolve(); }

@@ -1,5 +1,10 @@
 {
 "codigo": "es",
+"computadora": {
+"Click on Full Screen and Zoom buttons in the upper right.": "Pulsa los botones de pantalla completa y de acercar o alejar, arriba a la derecha.",
+"Switch to Full Screen Mode": "Cambia a pantalla completa",
+"Toggle Full Screen": "Pantalla completa"
+},
 "formas": {
 "definite_plural|the 094 Jin Class Submarines": "Submarinos Jin clases 094",
 "definite_plural|the 1 Ammos": "1 municiones",

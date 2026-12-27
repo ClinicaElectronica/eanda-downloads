@@ -40,6 +40,8 @@
 #acceso .rueda { animation: rueda 1.2s steps(12) infinite; will-change: transform; }
 @keyframes rueda { to { transform: rotate(360deg); } }
 #acceso .carga { position: absolute; }
+#acceso .consejo { position: absolute; left: 50%; transform: translateX(-50%); width: min(760px, 92%); min-height: 4.6em; display: flex; flex-direction: column; justify-content: center; gap: .15em; padding: .5em 1.1em .6em; background: rgba(255,237,201,.95); border: 3px solid #b87919; border-radius: 14px; color: #49301c; text-align: center; line-height: 1.3; }
+#acceso .consejo b { color: #0876b8; }
 #acceso .otra { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 10px 22px; font-size: 18px; background: #0876b8; }
 /* Avisos de la cuenta encima del juego (nube.js). */
 #nube { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8,31,51,.72); font-family: "Open Sans", Roboto, "Segoe UI", Arial, sans-serif; touch-action: none; }
