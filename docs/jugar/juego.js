@@ -1854,7 +1854,7 @@ ApplicationMain.main = function() {
 };
 ApplicationMain.create = function(config) {
 	var app = new openfl_display_Application();
-	app.meta.h["build"] = "39";
+	app.meta.h["build"] = "40";
 	app.meta.h["company"] = "EANDA";
 	app.meta.h["file"] = "juego";
 	app.meta.h["name"] = "Empires";
@@ -143119,6 +143119,7 @@ var core_ui_menuitem_FriendsBarUIItem = function() {
 	core_managers_AllianceQuestManager.get_instance().addEventListener("show_allaince_flag",$bind(this,this.showAllianceFlag));
 	core_managers_AllianceQuestManager.get_instance().addEventListener("hide_allaince_flag",$bind(this,this.hideAllianceFlag));
 	init_ActionQueue.get_instance().addEventListener("complete",$bind(this,this.onPostActionComplete),false,0,true);
+	rte_Clasico.conBarra(this);
 };
 $hxClasses["core.ui.menuitem.FriendsBarUIItem"] = core_ui_menuitem_FriendsBarUIItem;
 core_ui_menuitem_FriendsBarUIItem.__name__ = "core.ui.menuitem.FriendsBarUIItem";
@@ -144082,6 +144083,7 @@ var core_ui_menuitem_OptionUIItem = function(param1) {
 	zQuest_managers_QuestManager.getInstance().addEventListener("questcomplete",$bind(this,this.onQuestComplete));
 	core_managers_leaderboardManager_LeaderboardManager.get_instance().addEventListener("leaderboardhudenabled",$bind(this,this.onLeaderboardHUDEnabled));
 	core_managers_PVPManager.get_instance().addEventListener("gpUIChange",$bind(this,this.onGlobalPVPUIStateChange),false,0,true);
+	rte_Clasico.conMenu(this);
 };
 $hxClasses["core.ui.menuitem.OptionUIItem"] = core_ui_menuitem_OptionUIItem;
 core_ui_menuitem_OptionUIItem.__name__ = "core.ui.menuitem.OptionUIItem";
@@ -144517,7 +144519,7 @@ core_ui_menuitem_OptionUIItem.prototype = $extend(core_ui_menuitem_MenuItem.prot
 				this.m_editBar.set_alpha(0);
 				this.m_editBar.set_scaleY(0.25);
 				this.m_displayObject.addChild(this.m_editBar);
-				com_greensock_TweenLite.to(this.m_editBar,0.25,{ "y" : 0, "alpha" : 1, "scaleY" : 1, "ease" : com_greensock_easing_Back.easeOut, "onComplete" : $bind(this,this.onFadeInDone)});
+				com_greensock_TweenLite.to(this.m_editBar,0.25,{ "y" : rte_Clasico.herramientas(), "alpha" : 1, "scaleY" : 1, "ease" : com_greensock_easing_Back.easeOut, "onComplete" : $bind(this,this.onFadeInDone)});
 				zlabs_Zlab.get_inputManager().addEventListener("mouseDown",$bind(this,this.onClearEditPanel),false,0,true);
 				if(param1 != null) {
 					param1.stopImmediatePropagation();
@@ -149821,6 +149823,7 @@ var core_ui_menuitem_SettingsUIItem = function() {
 	this.m_buttonOrigins.push({ "clip" : ASAny.leer(this.m_displayObject.menu,"fullScreen_bt"), "yOrigin" : ASAny.getPropertyOrBoundMethod(ASAny.leer(this.m_displayObject.menu,"fullScreen_bt"),"y")});
 	this.m_buttonOrigins.push(null);
 	this.m_buttonOrigins.push({ "clip" : ASAny.leer(this.m_displayObject.menu,"graphics_bt"), "yOrigin" : ASAny.getPropertyOrBoundMethod(ASAny.leer(this.m_displayObject.menu,"graphics_bt"),"y")});
+	this.m_buttonOrigins.push({ "clip" : rte_Clasico.agregar(this.m_displayObject.menu,ASAny.leer(this.m_displayObject.menu,"graphics_bt")), "yOrigin" : ASAny.getPropertyOrBoundMethod(ASAny.leer(this.m_displayObject.menu,"graphics_bt"),"y")});
 	this.m_zoomValues = core_ZGlobal.gameSettings.get_zoomValues();
 	this.m_minZoom = core_ZGlobal.gameSettings.getNumber("minZoom");
 	this.m_maxZoom = core_ZGlobal.gameSettings.getNumber("maxZoom");
@@ -149860,17 +149863,17 @@ core_ui_menuitem_SettingsUIItem.prototype = $extend(core_ui_menuitem_MenuItem.pr
 	,m_UIHeightOffset: null
 	,m_buttonOrigins: null
 	,onOptionsLoaded: function(param1) {
-		var _loc2_ = zlabs_components_LocalDataComponent.getLocalData("music");
+		var _loc2_ = rte_Voces.callado("music");
 		if(null != _loc2_ && zlabs_Zlab.get_soundManager().getCategoryMuted("music") != _loc2_) {
 			zlabs_Zlab.get_soundManager().toggleMusic();
-			this.setButtonMode(0,false);
+			this.setButtonMode(0,zlabs_Zlab.get_soundManager().getCategoryMuted("music") == true);
 		} else if(zlabs_Zlab.get_soundManager().getCategoryMuted("music") == true) {
 			this.setButtonMode(0,true);
 		}
-		_loc2_ = zlabs_components_LocalDataComponent.getLocalData("sfx");
+		_loc2_ = rte_Voces.callado("sfx");
 		if(null != _loc2_ && zlabs_Zlab.get_soundManager().getCategoryMuted("sfx") != _loc2_) {
 			zlabs_Zlab.get_soundManager().toggleSFX();
-			this.setButtonMode(1,false);
+			this.setButtonMode(1,zlabs_Zlab.get_soundManager().getCategoryMuted("sfx") == true);
 		} else if(zlabs_Zlab.get_soundManager().getCategoryMuted("sfx") == true) {
 			this.setButtonMode(1,true);
 		}
@@ -158822,6 +158825,12 @@ displays_SWFImageLoader.prototype = $extend(displays_ImageLoader.prototype,{
 		zlabs_Zlab.get_resourceManager().load(engine_managers_AssetUrlManager.get_instance().lookUpUrl(this.m_swfPath),zlabs_resource_SWFResource,$bind(this,this.onSWFLoadComplete),$bind(this,this.onSWFLoadFailed));
 	}
 	,onSWFLoadComplete: function(param1) {
+		var _gthis = this;
+		if(!rte_graficos_Graficos.tener(param1,this.m_imageName,function() {
+			_gthis.onSWFLoadComplete(param1);
+		})) {
+			return;
+		}
 		var _loc3_ = null;
 		var _loc2_ = param1.getAssetClass(this.m_imageName);
 		if(_loc2_ != null) {
@@ -213831,7 +213840,7 @@ displays_screens_neighborScreen_UserGrid.prototype = $extend(displays_screens_gr
 			this.m_clickPosition = 0;
 			this.loadNeighbors(this.get_neighbors());
 			if(this.m_storedPosition != 0) {
-				this.slide(this.m_storedPosition,false);
+				this.slide(this.m_storedPosition - (this.get_clickPosition() | 0),false);
 			}
 		}
 	}
@@ -213898,6 +213907,7 @@ displays_screens_neighborScreen_UserGrid.prototype = $extend(displays_screens_gr
 		var _loc7_ = null;
 		if(typeof(this.m_neighbors[param5]) == "boolean") {
 			_loc7_ = new displays_screens_neighborScreen_InviteNeighborSlot(param1,param2,this.get_screen(),_loc6_);
+			(js_Boot.__cast(_loc7_ , displays_screens_neighborScreen_InviteNeighborSlot)).invitar(rte_Amigos.esInvitar(this.m_neighbors[param5]));
 		} else if(this.shouldBeCustomCard(this.m_neighbors[param5])) {
 			_loc7_ = this.createCustomCard(param1,param2,this.get_screen(),param5);
 		} else {
@@ -214187,6 +214197,7 @@ displays_screens_neighborScreen_UserGrid.prototype = $extend(displays_screens_gr
 		this.m_neighbors = param1;
 		this.populateNeighbors(this.m_neighbors);
 		this.load(this.m_target,null);
+		this.slide(this.get_numCards(),false);
 	}
 	,populateNeighbors: function(param1,param2) {
 		if(param2 == null) {
@@ -214581,16 +214592,9 @@ displays_screens_neighborScreen_NeighborGrid.prototype = $extend(displays_screen
 		this.loadCardImages();
 	}
 	,recreateCards: function(param1) {
-		if(this.doesLocalPlayerChangePosition(param1.get_newAmount())) {
-			this.refreshCards();
-		}
 	}
 	,addEmptySlots: function(param1) {
-		var _loc2_ = param1.length;
-		while(_loc2_ < this.get_width()) {
-			param1.push(this.inviteNeighborToken());
-			++_loc2_;
-		}
+		rte_Amigos.ordenar(param1,this.get_width());
 	}
 	,removeUnfriendlyNeighbors: function(param1) {
 		var _loc4_ = null;
@@ -214654,40 +214658,7 @@ displays_screens_neighborScreen_NeighborGrid.prototype = $extend(displays_screen
 		}
 	}
 	,addLocalPlayerToNeighbors: function(param1) {
-		var _loc3_ = null;
-		var _loc4_ = 0;
-		var _loc5_ = 0;
-		var _loc2_ = null;
-		var _lista = param1;
-		var _g = _lista != null ? new haxe_iterators_ArrayIterator(_lista) : rte_Recorrer.vacio();
-		while(_g.current < _g.array.length) {
-			var _tmp_ = _g.array[_g.current++];
-			if(((_tmp_) === undefined)) {
-				continue;
-			}
-			_loc2_ = _tmp_;
-			if(_loc2_.get_uid() == core_ZGlobal.player.get_uid()) {
-				return;
-			}
-		}
-		_loc3_ = new core_player_Friend(core_ZGlobal.player.get_uid(),core_ZGlobal.player.get_coins(),core_ZGlobal.player.get_xp(),core_ZGlobal.player.get_level(),core_ZGlobal.player.get_socialXpGood() | 0,core_ZGlobal.player.get_socialLevelGood() | 0,core_ZGlobal.player.get_socialXpBad() | 0,core_ZGlobal.player.get_socialLevelBad() | 0,core_ZGlobal.player.get_rareResourceType(),null,core_ZGlobal.player.get_name(),core_managers_domination_DominationModeManager.get_instance().get_dominanceRank());
-		_loc4_ = core_ZGlobal.player.get_xp();
-		_loc5_ = 0;
-		var _lista = param1;
-		var _g = _lista != null ? new haxe_iterators_ArrayIterator(_lista) : rte_Recorrer.vacio();
-		while(_g.current < _g.array.length) {
-			var _tmp_ = _g.array[_g.current++];
-			if(((_tmp_) === undefined)) {
-				continue;
-			}
-			_loc2_ = _tmp_;
-			if(_loc4_ >= _loc2_.get_xp()) {
-				param1.splice(_loc5_,0,_loc3_);
-				return;
-			}
-			++_loc5_;
-		}
-		param1.push(_loc3_);
+		return;
 	}
 	,__class__: displays_screens_neighborScreen_NeighborGrid
 });
@@ -214718,6 +214689,7 @@ displays_screens_neighborScreen_ControlNeighborGrid.prototype = $extend(displays
 	,__class__: displays_screens_neighborScreen_ControlNeighborGrid
 });
 var displays_screens_neighborScreen_InviteNeighborSlot = function(param1,param2,param3,param4) {
+	this.m_invita = false;
 	this.m_button = null;
 	displays_screens_gridScreen_GridSlot.call(this,param1,param2,param3);
 	this.get_slot().set_x(param4);
@@ -214728,6 +214700,18 @@ displays_screens_neighborScreen_InviteNeighborSlot.__name__ = "displays.screens.
 displays_screens_neighborScreen_InviteNeighborSlot.__super__ = displays_screens_gridScreen_GridSlot;
 displays_screens_neighborScreen_InviteNeighborSlot.prototype = $extend(displays_screens_gridScreen_GridSlot.prototype,{
 	m_button: null
+	,m_invita: null
+	,invitar: function(param1) {
+		this.m_invita = param1;
+		if(param1) {
+			this.m_button.enable();
+			this.m_button.show();
+		} else {
+			this.get_slot().set_buttonMode(false);
+			this.get_slot().useHandCursor = false;
+			this.m_rolloverHighlightEnabled = false;
+		}
+	}
 	,dispose: function() {
 		this.m_button.dispose();
 		displays_screens_gridScreen_GridSlot.prototype.dispose.call(this);
@@ -214748,11 +214732,8 @@ displays_screens_neighborScreen_InviteNeighborSlot.prototype = $extend(displays_
 		this.onButtonClicked(param1);
 	}
 	,onButtonClicked: function(param1) {
-		core_ZGameStats.get_instance().dispatchEvent(new openfl_events_Event("stats.friend.invite"));
-		if(core_managers_ExperimentsManager.get_instance().getExperimentVariant("empire_request2_master") == 2) {
-			zlabs_managers_PopupManager.get_instance().push(new displays_screens_requests_RequestNeighborDialog(5));
-		} else {
-			core_managers_viralsManager_ViralsManager.get_instance().sendInviteRequest(5);
+		if(this.m_invita) {
+			rte_Amigos.invitar();
 		}
 	}
 	,__class__: displays_screens_neighborScreen_InviteNeighborSlot
@@ -268490,7 +268471,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 928184;
+	this.version = 637034;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -329723,6 +329704,8 @@ resources_PostLoadManager.prototype = {
 			if(this.meetsCriteria(_loc2_)) {
 				var a = _loc2_.get("asset");
 				zlabs_debug_Logger.print(this,"Loading resource: " + (a == null ? "" : a));
+				var a = _loc2_.get("asset");
+				rte_graficos_Graficos.atras(a == null ? "" : a);
 				var tmp = zlabs_Zlab.get_resourceManager();
 				var a = _loc2_.get("asset");
 				tmp.load(core_ZGlobal.getAssetURL(a == null ? "" : a),zlabs_resource_SWFResource,$bind(this,this.onLoadNext),null,null,false,true);
@@ -329738,6 +329721,43 @@ resources_PostLoadManager.prototype = {
 		}
 	}
 	,__class__: resources_PostLoadManager
+};
+var rte_Amigos = function() { };
+$hxClasses["rte.Amigos"] = rte_Amigos;
+rte_Amigos.__name__ = "rte.Amigos";
+rte_Amigos.ordenar = function(lista,caben) {
+	var amigos = [];
+	var primero = [];
+	var _g = 0;
+	while(_g < lista.length) {
+		var a = lista[_g];
+		++_g;
+		if(a == null || typeof(a) == "boolean") {
+			continue;
+		}
+		if(Std.string(a.uid) == "-1") {
+			primero.push(a);
+		} else {
+			amigos.push(a);
+		}
+	}
+	var todos = primero.concat(amigos);
+	todos.push(false);
+	while(todos.length < caben) todos.push(true);
+	todos.reverse();
+	lista.splice(0,lista.length);
+	var _g = 0;
+	while(_g < todos.length) {
+		var a = todos[_g];
+		++_g;
+		lista.push(a);
+	}
+};
+rte_Amigos.esInvitar = function(casilla) {
+	return casilla == false;
+};
+rte_Amigos.invitar = function() {
+	rte_Pantalla.aviso(rte_Idioma.enEspanol() ? "Aquí podrás buscar e invitar a tus amigos cuando se active el multijugador." : "You will be able to find and invite your friends here once multiplayer is enabled.");
 };
 var rte_Clases = function() { };
 $hxClasses["rte.Clases"] = rte_Clases;
@@ -329810,6 +329830,585 @@ rte_Clases.externo = function(nombre,args) {
 	} else {
 		return null;
 	}
+};
+var rte_Clasico = function() { };
+$hxClasses["rte.Clasico"] = rte_Clasico;
+rte_Clasico.__name__ = "rte.Clasico";
+rte_Clasico.menu = null;
+rte_Clasico.barra = null;
+rte_Clasico.izquierda = null;
+rte_Clasico.medio = null;
+rte_Clasico.boton = null;
+rte_Clasico.globo = null;
+rte_Clasico.versus = null;
+rte_Clasico.chat = null;
+rte_Clasico.marco = null;
+rte_Clasico.guardado = function() {
+	try {
+		return window.localStorage.getItem("empires_hud") == "clasico";
+	} catch( _g ) {
+		haxe_NativeStackTrace.lastError = _g;
+		return false;
+	}
+};
+rte_Clasico.conBarra = function(b) {
+	rte_Clasico.barra = b;
+	rte_Clasico.empezar();
+};
+rte_Clasico.conMenu = function(m) {
+	rte_Clasico.menu = m;
+	rte_Clasico.empezar();
+};
+rte_Clasico.empezar = function() {
+	if(rte_Clasico.menu == null || rte_Clasico.barra == null || !rte_Clasico.guardado()) {
+		return;
+	}
+	rte_Clasico.traer(function() {
+		rte_Clasico.poner();
+	});
+};
+rte_Clasico.traer = function(listo) {
+	var faltan = 0;
+	var _g = 0;
+	var _g1 = rte_Clasico.PIEZAS;
+	while(_g < _g1.length) {
+		var n = _g1[_g];
+		++_g;
+		if(!Object.prototype.hasOwnProperty.call(rte_Clasico.dibujos.h,n)) {
+			faltan += 1;
+		}
+	}
+	if(faltan == 0) {
+		listo();
+		return;
+	}
+	var _g = 0;
+	var _g1 = rte_Clasico.PIEZAS;
+	while(_g < _g1.length) {
+		var n = [_g1[_g]];
+		++_g;
+		if(!Object.prototype.hasOwnProperty.call(rte_Clasico.dibujos.h,n[0])) {
+			openfl_display_BitmapData.loadFromFile("acceso/hud/" + n[0] + ".png").onComplete((function(n) {
+				return function(d) {
+					rte_Clasico.dibujos.h[n[0]] = d;
+					if((faltan -= 1) == 0) {
+						listo();
+					}
+				};
+			})(n));
+		}
+	}
+};
+rte_Clasico.agregar = function(panel,sitio) {
+	rte_Clasico.boton = new openfl_display_Sprite();
+	rte_Clasico.boton.set_name("hud_bt");
+	rte_Clasico.boton.set_x(sitio.get_x());
+	rte_Clasico.boton.set_y(sitio.get_y());
+	rte_Clasico.boton.set_buttonMode(true);
+	rte_Clasico.boton.get_graphics().beginFill(0,0);
+	rte_Clasico.boton.get_graphics().drawRect(0,0,23,23);
+	rte_Clasico.boton.get_graphics().endFill();
+	panel.addChild(rte_Clasico.boton);
+	openfl_display_BitmapData.loadFromFile("acceso/hud/cambiar.png").onComplete(function(d) {
+		var b = new openfl_display_Bitmap(d,1,true);
+		b.set_x(0.4);
+		b.set_y(0.4);
+		b.set_width(b.set_height(22.4));
+		rte_Clasico.boton.addChild(b);
+	});
+	rte_Clasico.boton.addEventListener("click",function(_) {
+		rte_Clasico.alternar();
+	});
+	zlabs_Zlab.get_mainStage().addEventListener("enterFrame",function(_) {
+		if(rte_Clasico.menu == null) {
+			return;
+		}
+		var a = rte_Clasico.boton.get_y() > 25;
+		var b = ASAny.getPropertyOrBoundMethod(ASAny.leer(rte_Clasico.menu.m_displayObject,"inventory_bt"),"visible");
+		var a1 = a ? b : a;
+		var b = rte_Clasico.menu.get_visible();
+		var a = Boolean(a1) ? b : a1;
+		var b = ASAny.getPropertyOrBoundMethod(ASAny.leer(panel,"zoomin_bt"),"visible");
+		var this1 = Boolean(a) ? b : a;
+		var v = Boolean(this1);
+		if(rte_Clasico.boton.get_visible() != v) {
+			rte_Clasico.boton.set_visible(v);
+		}
+	});
+	rte__$Clasico_ZTooltip.poner(rte_Clasico.boton,rte_Idioma.enEspanol() ? "Cambiar diseño de la barra inferior: original o clásico" : "Switch the bottom bar design: original or classic");
+	return rte_Clasico.boton;
+};
+rte_Clasico.alternar = function() {
+	if(rte_Clasico.menu == null || rte_Clasico.barra == null) {
+		return;
+	}
+	rte_Clasico.menu.onClearEditPanel();
+	rte_Clasico.menu.closeCampaignMapList();
+	if(rte_Clasico.menu.get_isBattleListActive()) {
+		rte_Clasico.menu.closeBattleList();
+	}
+	var clasico = !rte_Clasico.puesto;
+	if(clasico) {
+		rte_Clasico.traer(function() {
+			rte_Clasico.poner();
+		});
+	} else {
+		rte_Clasico.quitar();
+	}
+	try {
+		window.localStorage.setItem("empires_hud",clasico ? "clasico" : "original");
+	} catch( _g ) {
+		haxe_NativeStackTrace.lastError = _g;
+	}
+};
+rte_Clasico.figura = function(n) {
+	return new openfl_display_Bitmap(rte_Clasico.dibujos.h[n],1,true);
+};
+rte_Clasico.cuadro = function(n,w,h) {
+	var b = rte_Clasico.figura(n);
+	var k = Math.min(w / b.get_bitmapData().width,h / b.get_bitmapData().height);
+	b.set_scaleX(b.set_scaleY(k));
+	b.set_x((w - b.get_bitmapData().width * k) / 2);
+	b.set_y((h - b.get_bitmapData().height * k) / 2);
+	return b;
+};
+rte_Clasico.lugar = function(x,y) {
+	return new openfl_geom_Point(-37.240000000000009 + x * 0.463,-19.8 + y * 0.463);
+};
+rte_Clasico.mover = function(o,x,y,k) {
+	if(k == null) {
+		k = 1;
+	}
+	var ax = o.get_x();
+	var ay = o.get_y();
+	var ex = o.get_scaleX();
+	var ey = o.get_scaleY();
+	rte_Clasico.devolver.push(function() {
+		o.set_x(ax);
+		o.set_y(ay);
+		o.set_scaleX(ex);
+		o.set_scaleY(ey);
+	});
+	o.set_x(x);
+	o.set_y(y);
+	o.set_scaleX(ex * k);
+	o.set_scaleY(ey * k);
+};
+rte_Clasico.ocultar = function(o) {
+	var i = ((o) instanceof openfl_display_InteractiveObject) ? o : null;
+	var c = ((o) instanceof openfl_display_DisplayObjectContainer) ? o : null;
+	var a = o.get_alpha();
+	var m = i != null && i.mouseEnabled;
+	var h = c != null && c.mouseChildren;
+	rte_Clasico.devolver.push(function() {
+		o.set_alpha(a);
+		if(i != null) {
+			i.mouseEnabled = m;
+		}
+		if(c != null) {
+			c.mouseChildren = h;
+		}
+	});
+	o.set_alpha(0);
+	if(i != null) {
+		i.mouseEnabled = false;
+	}
+	if(c != null) {
+		c.mouseChildren = false;
+	}
+};
+rte_Clasico.vestir = function(b,n,w,h) {
+	var antes_3;
+	var antes_2;
+	var antes_1;
+	var antes_0 = b.get_upState();
+	antes_1 = b.get_overState();
+	antes_2 = b.get_downState();
+	antes_3 = b.get_hitTestState();
+	rte_Clasico.devolver.push(function() {
+		b.set_upState(antes_0);
+		b.set_overState(antes_1);
+		b.set_downState(antes_2);
+		b.set_hitTestState(antes_3);
+	});
+	var estado = function(e) {
+		var s = new openfl_display_Sprite();
+		s.addChild(rte_Clasico.cuadro(n + "_" + e,w,h));
+		return s;
+	};
+	b.set_upState(estado("up"));
+	b.set_overState(estado("over"));
+	b.set_downState(estado("down"));
+	var z = new openfl_display_Sprite();
+	z.get_graphics().beginFill(0);
+	z.get_graphics().drawEllipse(0,0,w,h);
+	z.get_graphics().endFill();
+	b.set_hitTestState(z);
+};
+rte_Clasico.agregarEn = function(c,o,i) {
+	c.addChildAt(o,i);
+	rte_Clasico.devolver.push(function() {
+		c.removeChild(o);
+	});
+};
+rte_Clasico.mudo = function(s) {
+	s.mouseEnabled = s.mouseChildren = false;
+	return s;
+};
+rte_Clasico.tope = function(zona) {
+	var s = new openfl_display_Sprite();
+	s.get_graphics().beginFill(0,0);
+	zona(s.get_graphics());
+	s.get_graphics().endFill();
+	return s;
+};
+rte_Clasico.estados = function(c,i,n,x,y,w,h,avisa,pone) {
+	var s = rte_Clasico.mudo(new openfl_display_Sprite());
+	var _g = [];
+	var e = "up";
+	_g.push(rte_Clasico.cuadro(n + "_" + e,w,h));
+	var e = "over";
+	_g.push(rte_Clasico.cuadro(n + "_" + e,w,h));
+	var e = "down";
+	_g.push(rte_Clasico.cuadro(n + "_" + e,w,h));
+	var e = "locked";
+	_g.push(rte_Clasico.cuadro(n + "_" + e,w,h));
+	var r = _g;
+	s.set_x(x);
+	s.set_y(y);
+	var _g = 0;
+	while(_g < r.length) {
+		var b = r[_g];
+		++_g;
+		s.addChild(b);
+	}
+	rte_Clasico.agregarEn(c,s,i);
+	var oir = function(tipo,e) {
+		var f = function(_) {
+			pone(e);
+		};
+		avisa.addEventListener(tipo,f);
+		rte_Clasico.devolver.push(function() {
+			avisa.removeEventListener(tipo,f);
+		});
+	};
+	oir("rollOver","over");
+	oir("rollOut","up");
+	oir("mouseDown","down");
+	oir("mouseUp","over");
+	return r;
+};
+rte_Clasico.poner = function() {
+	if(rte_Clasico.puesto) {
+		return;
+	}
+	rte_Clasico.puesto = true;
+	var f = rte_Clasico.barra.m_displayObject;
+	var caja = rte_Clasico.barra.m_displayObject;
+	var n = "bg_mc";
+	if(ASAny.leer(f,n) != null) {
+		rte_Clasico.ocultar(ASAny.leer(f,n));
+	}
+	var n = "dtab_mc";
+	if(ASAny.leer(f,n) != null) {
+		rte_Clasico.ocultar(ASAny.leer(f,n));
+	}
+	var n = "floatR_mc";
+	if(ASAny.leer(f,n) != null) {
+		rte_Clasico.ocultar(ASAny.leer(f,n));
+	}
+	var n = "shield_bt";
+	if(ASAny.leer(f,n) != null) {
+		rte_Clasico.ocultar(ASAny.leer(f,n));
+	}
+	var escudo = ASAny.leer(f,"shield_bt");
+	if(escudo != null) {
+		escudo.mouseEnabled = escudo.mouseChildren = true;
+	}
+	var x0 = caja.get_numChildren();
+	while(--x0 >= 0) {
+		var o = caja.getChildAt(x0);
+		if(o.get_name() == null || o.get_name().indexOf("instance") == 0) {
+			rte_Clasico.ocultar(o);
+		}
+	}
+	rte_Clasico.izquierda = new openfl_display_Sprite();
+	rte_Clasico.izquierda.addChild(rte_Clasico.tope(function(g) {
+		g.drawRect(5.556,15.388000000000002,251.40900000000002,41.67);
+	}));
+	var a = rte_Clasico.figura("marco_izq");
+	a.set_y(-19.8);
+	a.set_scaleX(a.set_scaleY(277.8 / a.get_bitmapData().width));
+	rte_Clasico.medio = rte_Clasico.figura("marco_med");
+	rte_Clasico.medio.set_y(-19.8);
+	rte_Clasico.medio.set_x(277.3);
+	rte_Clasico.medio.set_scaleY(a.get_scaleY());
+	var b = a;
+	var s = rte_Clasico.mudo(new openfl_display_Sprite());
+	s.addChild(b);
+	rte_Clasico.izquierda.addChild(s);
+	var b = rte_Clasico.medio;
+	var s = rte_Clasico.mudo(new openfl_display_Sprite());
+	s.addChild(b);
+	rte_Clasico.izquierda.addChild(s);
+	rte_Clasico.agregarEn(caja,rte_Clasico.izquierda,caja.getChildIndex(ASAny.leer(f,"dtab_mc")) + 1);
+	var bandera = rte_Clasico.mudo(new openfl_display_Sprite());
+	bandera.addChild(rte_Clasico.cuadro("bandera",49.541000000000004,68.061));
+	bandera.set_x(8.1279923396105964);
+	bandera.set_y(7.9730609639323333);
+	rte_Clasico.agregarEn(caja,bandera,caja.get_numChildren());
+	var m = rte_Clasico.menu.m_displayObject;
+	var grupo = rte_Clasico.menu.m_displayObject;
+	var der = rte_Clasico.marco = new openfl_display_Sprite();
+	var d = rte_Clasico.figura("marco_der");
+	var origen = rte_Clasico.lugar(-10.,0);
+	der.addChild(rte_Clasico.tope(function(g) {
+		var p = rte_Clasico.lugar(0,166);
+		g.drawRect(p.x,p.y,220.388,112.046);
+		var c = rte_Clasico.lugar(273,210);
+		g.drawCircle(c.x,c.y,64.820000000000007);
+	}));
+	var r_1;
+	var r_0 = 120.5;
+	r_1 = 122.5;
+	der.addChild(rte_Clasico.tope(function(g) {
+		var c = rte_Clasico.lugar(r_0,r_1);
+		g.drawCircle(c.x,c.y,26.854000000000003);
+	}));
+	var r_11;
+	var r_01 = 213.8;
+	r_11 = 68.2;
+	der.addChild(rte_Clasico.tope(function(g) {
+		var c = rte_Clasico.lugar(r_01,r_11);
+		g.drawCircle(c.x,c.y,26.854000000000003);
+	}));
+	var r_12;
+	var r_02 = 321.8;
+	r_12 = 65.5;
+	der.addChild(rte_Clasico.tope(function(g) {
+		var c = rte_Clasico.lugar(r_02,r_12);
+		g.drawCircle(c.x,c.y,26.854000000000003);
+	}));
+	var r_13;
+	var r_03 = 417.7;
+	r_13 = 115.1;
+	der.addChild(rte_Clasico.tope(function(g) {
+		var c = rte_Clasico.lugar(r_03,r_13);
+		g.drawCircle(c.x,c.y,26.854000000000003);
+	}));
+	d.set_scaleX(d.set_scaleY(226.87 / d.get_bitmapData().width));
+	d.set_x(origen.x);
+	d.set_y(origen.y);
+	var s = rte_Clasico.mudo(new openfl_display_Sprite());
+	s.addChild(d);
+	der.addChild(s);
+	rte_Clasico.agregarEn(grupo,der,0);
+	rte_Clasico.ocultar(ASAny.leer(m,"optionsBtShadow_mc"));
+	rte_Clasico.ocultar(ASAny.leer(m,"leaderboard_mc"));
+	var w = 46.300000000000004;
+	var b_o = "store_bt";
+	var b_n = "store";
+	var b_x = 16.55;
+	var b_y = 166.07;
+	var p = rte_Clasico.lugar(b_x,b_y);
+	var o = ASAny.leer(m,b_o);
+	rte_Clasico.mover(o,p.x,p.y);
+	rte_Clasico.vestir(o,b_n,w,w);
+	var b_o = "inventory_bt";
+	var b_n = "inventory";
+	var b_x = 70.48;
+	var b_y = 72.50;
+	var p = rte_Clasico.lugar(b_x,b_y);
+	var o = ASAny.leer(m,b_o);
+	rte_Clasico.mover(o,p.x,p.y);
+	rte_Clasico.vestir(o,b_n,w,w);
+	var b_o = "edit_bt";
+	var b_n = "edit";
+	var b_x = 163.81;
+	var b_y = 18.15;
+	var p = rte_Clasico.lugar(b_x,b_y);
+	var o = ASAny.leer(m,b_o);
+	rte_Clasico.mover(o,p.x,p.y);
+	rte_Clasico.vestir(o,b_n,w,w);
+	var b_o = "exit_bt";
+	var b_n = "exit";
+	var b_x = 367.71;
+	var b_y = 65.11;
+	var p = rte_Clasico.lugar(b_x,b_y);
+	var o = ASAny.leer(m,b_o);
+	rte_Clasico.mover(o,p.x,p.y);
+	rte_Clasico.vestir(o,b_n,w,w);
+	var p = rte_Clasico.lugar(271.78,15.5);
+	rte_Clasico.chat = new openfl_display_Sprite();
+	rte_Clasico.chat.set_name("chat");
+	rte_Clasico.chat.set_x(p.x);
+	rte_Clasico.chat.set_y(p.y);
+	rte_Clasico.chat.addChild(rte_Clasico.cuadro("chat",w,w));
+	rte_Clasico.chat.set_filters([new openfl_filters_ColorMatrixFilter(utils_ZGameUtils.GRAYSCALE_ARRAY)]);
+	rte_Clasico.chat.set_buttonMode(true);
+	rte_Clasico.chat.addEventListener("click",function(e) {
+		e.stopPropagation();
+		rte_Pantalla.aviso(rte_Idioma.enEspanol() ? "El chat se activará con el multijugador." : "Chat will be enabled with multiplayer.");
+	});
+	rte__$Clasico_ZTooltip.poner(rte_Clasico.chat,rte_Idioma.enEspanol() ? "Chat: se activará con el multijugador" : "Chat: enabled with multiplayer");
+	rte_Clasico.agregarEn(grupo,rte_Clasico.chat,grupo.getChildIndex(ASAny.leer(m,"store_bt")));
+	var b = ASAny.leer(m,"battleButtons_mc");
+	var this1 = ASAny.getPropertyOrBoundMethod(b,"x");
+	var bx = Number(((this1) instanceof Xml) || ((this1) instanceof Array) ? rte_RteXml.texto(this1) : this1);
+	var this1 = ASAny.getPropertyOrBoundMethod(b,"y");
+	var by = Number(((this1) instanceof Xml) || ((this1) instanceof Array) ? rte_RteXml.texto(this1) : this1);
+	var b1 = ASAny.leer(b,"battle01_bt");
+	var c1 = b1;
+	var icono = ASAny.leer(b1,"battle01_icon");
+	rte_Clasico.ocultar(ASAny.leer(b1,"battleBtBkgd_mc"));
+	rte_Clasico.transparente(icono);
+	p = rte_Clasico.lugar(18.25,274.06);
+	var k1 = 0.78;
+	var ci = 28.5;
+	var mx = icono.get_x() + ci;
+	var my = icono.get_y() + ci;
+	rte_Clasico.mover(c1,p.x + w / 2 - bx - mx * k1,p.y + w / 2 - by - my * k1,k1);
+	rte_Clasico.versus = rte_Clasico.estados(c1,c1.getChildIndex(ASAny.leer(b1,"battleBlitz_bt")) + 1,"versus",mx - w / 2 / k1,my - w / 2 / k1,w / k1,w / k1,icono,function(e) {
+		rte_Clasico.sobreVersus = e;
+	});
+	var lista = ASAny.leer(b1,"mapChooser_mc");
+	rte_Clasico.mover(lista,lista.get_x(),lista.get_y() - 112);
+	var b2 = ASAny.leer(b,"battle02_bt");
+	rte_Clasico.ocultar(ASAny.leer(b2,"battleBtBkgd_mc"));
+	p = rte_Clasico.lugar(437,262);
+	rte_Clasico.mover(b2,p.x - bx - 18.810000000000002,p.y - by - 25.960000000000004,0.55);
+	rte_Clasico.devolver.push(function() {
+		ASAny.___set(b2,"alpha",1);
+	});
+	var b3 = ASAny.leer(b,"battle03_bt");
+	var c3 = b3;
+	var this1 = bx + ASAny.getPropertyOrBoundMethod(b3,"x");
+	var ox = Number(((this1) instanceof Xml) || ((this1) instanceof Array) ? rte_RteXml.texto(this1) : this1);
+	var this1 = by + ASAny.getPropertyOrBoundMethod(b3,"y");
+	var oy = Number(((this1) instanceof Xml) || ((this1) instanceof Array) ? rte_RteXml.texto(this1) : this1);
+	rte_Clasico.ocultar(ASAny.leer(b3,"battleBtBkgd_mc"));
+	var mapa = ASAny.leer(b3,"strategicMap_bt");
+	var gw = 129.64000000000001;
+	var gh = 125.01;
+	p = rte_Clasico.lugar(133,132);
+	rte_Clasico.transparente(mapa);
+	rte_Clasico.mover(mapa,p.x - ox,p.y - oy,gw / 64);
+	rte_Clasico.globo = rte_Clasico.estados(c3,c3.getChildIndex(mapa) + 1,"globe",p.x - ox,p.y - oy,gw,gh,mapa,function(e) {
+		rte_Clasico.sobre = e;
+	});
+	var casa = ASAny.leer(b3,"home_bt");
+	var antes = rte_Clasico.menu.m_homePosition;
+	rte_Clasico.mover(casa,p.x - ox,p.y - oy);
+	rte_Clasico.vestir(casa,"home",gw,gh);
+	var tmp = casa.get_x();
+	var tmp1 = casa.get_y();
+	rte_Clasico.menu.m_homePosition = new openfl_geom_Point(tmp,tmp1);
+	rte_Clasico.devolver.push(function() {
+		rte_Clasico.menu.m_homePosition = antes;
+	});
+	p = rte_Clasico.lugar(352,322);
+	var n = "mapChooser_btn";
+	rte_Clasico.mover(ASAny.leer(b3,n),p.x - ox,p.y - oy,1.15);
+	var n = "mapChooser_btn_close";
+	rte_Clasico.mover(ASAny.leer(b3,n),p.x - ox,p.y - oy,1.15);
+	lista = ASAny.leer(b3,"mapChooser_mc");
+	rte_Clasico.mover(lista,lista.get_x(),lista.get_y() - 86);
+	p = rte_Clasico.lugar(346,150);
+	rte_Clasico.mover(ASAny.leer(b3,"exclamation_mc"),p.x - ox,p.y - oy);
+	zlabs_Zlab.get_mainStage().addEventListener("enterFrame",rte_Clasico.seguir);
+	rte_Clasico.seguir(null);
+};
+rte_Clasico.quitar = function() {
+	if(!rte_Clasico.puesto) {
+		return;
+	}
+	rte_Clasico.puesto = false;
+	zlabs_Zlab.get_mainStage().removeEventListener("enterFrame",rte_Clasico.seguir);
+	rte_Clasico.devolver.reverse();
+	var _g = 0;
+	var _g1 = rte_Clasico.devolver;
+	while(_g < _g1.length) {
+		var f = _g1[_g];
+		++_g;
+		f();
+	}
+	rte_Clasico.devolver = [];
+};
+rte_Clasico.gris = function(o) {
+	if(o.get_filters() != null) {
+		var _g = 0;
+		var _g1 = o.get_filters();
+		while(_g < _g1.length) {
+			var f = _g1[_g];
+			++_g;
+			if(((f) instanceof openfl_filters_ColorMatrixFilter)) {
+				return true;
+			}
+		}
+	}
+	return false;
+};
+rte_Clasico.transparente = function(o) {
+	var a = o.get_alpha();
+	o.set_alpha(0);
+	rte_Clasico.devolver.push(function() {
+		o.set_alpha(a);
+	});
+};
+rte_Clasico.seguir = function(_) {
+	var f = rte_Clasico.barra.m_displayObject;
+	var m = rte_Clasico.menu.m_displayObject;
+	var b = ASAny.leer(m,"battleButtons_mc");
+	var w = ASAny.getPropertyOrBoundMethod(ASAny.leer(f,"bg_mc"),"width") - 504.67 + 3;
+	if(rte_Clasico.medio.get_width() != w) {
+		var this1 = w;
+		rte_Clasico.medio.set_width(Math.max(1,Number(((this1) instanceof Xml) || ((this1) instanceof Array) ? rte_RteXml.texto(this1) : this1)));
+	}
+	var mapa = ASAny.leer(ASAny.leer(b,"battle03_bt"),"strategicMap_bt");
+	var pelea = ASAny.leer(ASAny.leer(b,"battle01_bt"),"battle01_icon");
+	rte_Clasico.ver(rte_Clasico.globo,mapa.get_visible(),rte_Clasico.gris(mapa) ? "locked" : rte_Clasico.sobre);
+	rte_Clasico.ver(rte_Clasico.versus,true,rte_Clasico.gris(pelea) ? "locked" : rte_Clasico.sobreVersus);
+	var tmp = rte_Clasico.chat;
+	var tmp1 = rte_Clasico.marco;
+	var this1 = ASAny.getPropertyOrBoundMethod(ASAny.leer(m,"inventory_bt"),"visible");
+	tmp.set_visible(tmp1.set_visible(Boolean(this1)));
+	var s = ASAny.leer(b,"battle02_bt");
+	var a = core_managers_survivalModeManager_SurvivalModeManager.get_instance().get_enabled() ? 1 : 0;
+	if(s.get_alpha() != a) {
+		s.set_alpha(a);
+	}
+};
+rte_Clasico.ver = function(l,si,e) {
+	var i = ["up","over","down","locked"].indexOf(e);
+	var v = si && i == 0;
+	if(l[0].get_visible() != v) {
+		l[0].set_visible(v);
+	}
+	var v = si && i == 1;
+	if(l[1].get_visible() != v) {
+		l[1].set_visible(v);
+	}
+	var v = si && i == 2;
+	if(l[2].get_visible() != v) {
+		l[2].set_visible(v);
+	}
+	var v = si && i == 3;
+	if(l[3].get_visible() != v) {
+		l[3].set_visible(v);
+	}
+};
+rte_Clasico.herramientas = function() {
+	if(rte_Clasico.puesto) {
+		return rte_Clasico.lugar(0,14).y;
+	} else {
+		return 0;
+	}
+};
+var rte__$Clasico_ZTooltip = function() { };
+$hxClasses["rte._Clasico.ZTooltip"] = rte__$Clasico_ZTooltip;
+rte__$Clasico_ZTooltip.__name__ = "rte._Clasico.ZTooltip";
+rte__$Clasico_ZTooltip.poner = function(o,texto) {
+	core_ui_Tooltip.subscribe(o,texto);
 };
 var rte_ConexionAmf = function() {
 	this.objectEncoding = 3;
@@ -329961,7 +330560,7 @@ rte_Editor.iniciar = function() {
 	if(!rte_Pantalla.tactil()) {
 		return;
 	}
-	rte_Editor.abridor = rte_Editor.pieza("button","position:fixed;right:0;top:56%;z-index:1;width:36px;height:40px;border:2px solid #fff;border-right:0;border-radius:10px 0 0 10px;background:#1d4f8fcc;padding:0;line-height:0",null);
+	rte_Editor.abridor = rte_Editor.pieza("button","position:fixed;right:0;top:64%;z-index:1;width:36px;height:40px;border:2px solid #fff;border-right:0;border-radius:10px 0 0 10px;background:#1d4f8fcc;padding:0;line-height:0",null);
 	rte_Editor.abridor.setAttribute("aria-label",rte_Editor.t("Personalizar pantalla","Customize screen"));
 	rte_Editor.abridor.innerHTML = "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3\"/></svg>";
 	rte_Editor.tocar(rte_Editor.abridor,rte_Editor.alternar);
@@ -330875,10 +331474,16 @@ rte_Pantalla.girar = function() {
 	zlabs_Zlab.get_mainStage().dispatchEvent(new openfl_events_FullScreenEvent("fullScreen",false,false,true));
 };
 rte_Pantalla.manual = function() {
-	var d = window.document.createElement("div");
+	rte_Pantalla.aviso(rte_Idioma.enEspanol() ? "Este navegador no deja girar la pantalla desde el juego. Gira tu teléfono con la rotación automática activada." : "This browser does not let the game rotate the screen. Turn your phone with auto-rotate on.");
+};
+rte_Pantalla.letrero = null;
+rte_Pantalla.aviso = function(texto) {
+	if(rte_Pantalla.letrero != null) {
+		rte_Pantalla.letrero.remove();
+	}
+	var d = rte_Pantalla.letrero = window.document.createElement("div");
 	d.style.cssText = "position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:9;max-width:80%;padding:10px 16px;border-radius:10px;background:#0e2242f0;color:#fff;font:bold 15px sans-serif;text-align:center;pointer-events:none";
-	var tmp = rte_Idioma.enEspanol() ? "Este navegador no deja girar la pantalla desde el juego. Gira tu teléfono con la rotación automática activada." : "This browser does not let the game rotate the screen. Turn your phone with auto-rotate on.";
-	d.textContent = tmp;
+	d.textContent = texto;
 	window.document.body.appendChild(d);
 	haxe_Timer.delay(function() {
 		d.remove();
@@ -331590,7 +332195,7 @@ rte_Tamano.altoBotones = function(y) {
 	return (y + (rte_Tamano.dosRenglones() ? 18 : 0)) * rte_Tamano.valor("arriba");
 };
 rte_Tamano.promociones = function(y) {
-	return (rte_Tamano.altoBotones(68) + y - 68 + 106 * (rte_Tamano.botones() - 1)) / rte_Tamano.valor("promos");
+	return (rte_Tamano.altoBotones(68) + 163 * rte_Tamano.botones() + y - 68 - 142) / rte_Tamano.valor("promos");
 };
 rte_Tamano.misiones = function(y) {
 	return rte_Tamano.alto("misiones") - (y - 168.0) - 168.0 * rte_Tamano.valor("abajo") * rte_Tamano.valor("amigos") / rte_Tamano.valor("misiones");
@@ -332314,6 +332919,23 @@ rte_Toques.nivel = function(lista,lado) {
 var rte_Voces = function() { };
 $hxClasses["rte.Voces"] = rte_Voces;
 rte_Voces.__name__ = "rte.Voces";
+rte_Voces.anotado = function(cual) {
+	var v;
+	try {
+		v = window.localStorage.getItem("eanda_callado_" + cual);
+	} catch( _g ) {
+		haxe_NativeStackTrace.lastError = _g;
+		v = null;
+	}
+	if(v == null) {
+		return null;
+	} else {
+		return v == "1";
+	}
+};
+rte_Voces.callado = function(cual) {
+	return rte_Voces.alEmpezar.h[cual];
+};
 rte_Voces.elegir = function(nombre,original) {
 	var r = nombre == null ? null : rte_Voces.refuerzos.h[nombre];
 	if(r == null) {
@@ -332357,6 +332979,9 @@ var rte_graficos_Biblioteca = function(datos) {
 	this.planos = new haxe_ds_IntMap();
 	this.compuestos = new haxe_ds_IntMap();
 	this.pintando = false;
+	this.esperan = new haxe_ds_IntMap();
+	this.nuevas = new haxe_ds_IntMap();
+	this.pedibles = null;
 	this.formas = new haxe_ds_IntMap();
 	this.audios = new haxe_ds_IntMap();
 	this.sonidos = new haxe_ds_IntMap();
@@ -332464,10 +333089,124 @@ rte_graficos_Biblioteca.prototype = {
 		this.imagenes.h[id] = b;
 	}
 	,imagen: function(id) {
-		return this.imagenes.h[id];
+		var b = this.imagenes.h[id];
+		if(b != null || this.pedibles == null || !this.pedibles.h.hasOwnProperty(id)) {
+			return b;
+		}
+		b = this.hueco(id);
+		this.imagenes.h[id] = b;
+		return b;
+	}
+	,hueco: function(id) {
+		var _gthis = this;
+		var s = Reflect.field(this.simbolos,id == null ? "null" : "" + id);
+		var h = new openfl_display_BitmapData(s.w,s.h,true,0);
+		this.preparar(id,function() {
+			var d = _gthis.nuevas.h[id];
+			if(d != null) {
+				h.copyPixels(d,d.rect,new openfl_geom_Point());
+			}
+		});
+		return h;
+	}
+	,pedibles: null
+	,nuevas: null
+	,esperan: null
+	,todo: null
+	,porPedir: function(todo) {
+		var _gthis = this;
+		this.todo = todo;
+		this.pedibles = new haxe_ds_IntMap();
+		var _g = 0;
+		var _g1 = this.ids();
+		while(_g < _g1.length) {
+			var k = _g1[_g];
+			++_g;
+			if(Reflect.field(this.simbolos,Std.string(Std.parseInt(k))).t == "i") {
+				this.pedibles.h[Std.parseInt(k)] = true;
+			}
+		}
+		var quitar = null;
+		quitar = function(v) {
+			if(((v) instanceof Array)) {
+				var a = v;
+				var _g = 0;
+				var _g1 = a.length;
+				while(_g < _g1) {
+					var i = _g++;
+					if(a[i] == "b" && js_Boot.__instanceof(a[i + 1],Int)) {
+						_gthis.pedibles.remove(a[i + 1]);
+					}
+					quitar(a[i]);
+				}
+			} else if(Reflect.isObject(v) && typeof(v) != "string") {
+				var v1 = v.c;
+				if(typeof(v1) == "number" && ((v1 | 0) === v1)) {
+					_gthis.pedibles.remove(v.c);
+				}
+				var _g = 0;
+				var _g1 = Reflect.fields(v);
+				while(_g < _g1.length) {
+					var c = _g1[_g];
+					++_g;
+					quitar(Reflect.field(v,c));
+				}
+			}
+		};
+		var _g = 0;
+		var _g1 = this.ids();
+		while(_g < _g1.length) {
+			var k = _g1[_g];
+			++_g;
+			var s = Reflect.field(this.simbolos,Std.string(Std.parseInt(k)));
+			if(s.t != "i") {
+				quitar(s);
+			}
+		}
+		return this.pedibles;
+	}
+	,preparar: function(id,listo) {
+		var _gthis = this;
+		if(this.pedibles == null || !this.pedibles.h.hasOwnProperty(id) || this.nuevas.h.hasOwnProperty(id)) {
+			return true;
+		}
+		var l = this.esperan.h[id];
+		if(l != null) {
+			l.push(listo);
+			return false;
+		}
+		this.esperan.h[id] = [listo];
+		rte_graficos_Graficos.pendientes(1);
+		var fin = function(d) {
+			var s = Reflect.field(_gthis.simbolos,id == null ? "null" : "" + id);
+			var q = _gthis.esperan.h[id];
+			if(d == null) {
+				d = new openfl_display_BitmapData(s.w,s.h,true,0);
+			}
+			_gthis.esperan.remove(id);
+			_gthis.nuevas.h[id] = d;
+			if(!_gthis.imagenes.h.hasOwnProperty(id)) {
+				_gthis.imagenes.h[id] = d;
+			}
+			rte_graficos_Graficos.pendientes(-1);
+			var _g = 0;
+			while(_g < q.length) {
+				var f = q[_g];
+				++_g;
+				f();
+			}
+		};
+		var s = Reflect.field(this.simbolos,id == null ? "null" : "" + id);
+		rte_graficos_Graficos.decodificarYa(this.todo,s.o,s.l,fin,function() {
+			fin(null);
+		});
+		return false;
 	}
 	,copia: function(id) {
-		var b = this.imagen(id);
+		if(this.pedibles != null && this.pedibles.h.hasOwnProperty(id) && !this.nuevas.h.hasOwnProperty(id)) {
+			return this.hueco(id);
+		}
+		var b = this.nuevas.h.hasOwnProperty(id) ? this.nuevas.h[id] : this.imagen(id);
 		var d = b.image == null ? null : b.image.buffer.__srcImage;
 		if(d != null) {
 			return openfl_display_BitmapData.fromImage(lime_graphics_Image.fromImageElement(d));
@@ -332889,6 +333628,14 @@ rte_graficos_Dominio.prototype = {
 			this.hechas.h[n] = f;
 		}
 		return this.hechas.h[n];
+	}
+	,preparado: function(name,listo) {
+		var id = this.buscar(rte_graficos_Dominio.limpio(name));
+		if(id != null) {
+			return this.lib.preparar(id,listo);
+		} else {
+			return true;
+		}
 	}
 	,__class__: rte_graficos_Dominio
 };
@@ -333412,10 +334159,46 @@ rte_graficos_Graficos.sonidos = function(cuales) {
 		seguir();
 	});
 };
-rte_graficos_Graficos.decodificar = function(todo,desde,largo,urgente,bien,mal) {
-	(urgente ? rte_graficos_Graficos.urgentes : rte_graficos_Graficos.cola).push(function() {
+rte_graficos_Graficos.clave = function(url) {
+	var u = url.split("?")[0];
+	var i = u.indexOf("assets/");
+	return (i < 0 ? u : HxOverrides.substr(u,i,null)).toLowerCase();
+};
+rte_graficos_Graficos.atras = function(url) {
+	if(url != null) {
+		var this1 = rte_graficos_Graficos.sinPrisa;
+		var key = rte_graficos_Graficos.clave(url);
+		this1.h[key] = true;
+	}
+};
+rte_graficos_Graficos.adelante = function(url) {
+	if(url == null) {
+		return;
+	}
+	var k = rte_graficos_Graficos.clave(url);
+	if(!Object.prototype.hasOwnProperty.call(rte_graficos_Graficos.sinPrisa.h,k)) {
+		return;
+	}
+	var _this = rte_graficos_Graficos.sinPrisa;
+	if(Object.prototype.hasOwnProperty.call(_this.h,k)) {
+		delete(_this.h[k]);
+	}
+	var _g = 0;
+	var _g1 = rte_graficos_Graficos.cola.slice();
+	while(_g < _g1.length) {
+		var x = _g1[_g];
+		++_g;
+		if(x.u == k) {
+			HxOverrides.remove(rte_graficos_Graficos.cola,x);
+			rte_graficos_Graficos.urgentes.push(x);
+		}
+	}
+};
+rte_graficos_Graficos.decodificar = function(url,todo,desde,largo,bien,mal) {
+	var k = rte_graficos_Graficos.clave(url);
+	(Object.prototype.hasOwnProperty.call(rte_graficos_Graficos.sinPrisa.h,k) ? rte_graficos_Graficos.cola : rte_graficos_Graficos.urgentes).push({ u : k, f : function() {
 		rte_graficos_Graficos.decodificarYa(todo,desde,largo,bien,mal);
-	});
+	}});
 	if(rte_graficos_Graficos.trabajando) {
 		return;
 	}
@@ -333423,20 +334206,30 @@ rte_graficos_Graficos.decodificar = function(todo,desde,largo,urgente,bien,mal) 
 	haxe_Timer.delay(rte_graficos_Graficos.seguir,0);
 };
 rte_graficos_Graficos.seguir = function() {
-	var limite = rte_Tapa.puesta ? 40 : 5;
+	var limite = rte_Tapa.puesta ? 40 : rte_graficos_Graficos.urgentes.length > 0 ? 12 : 4;
 	var inicio = window.performance.now();
-	while(rte_graficos_Graficos.urgentes.length + rte_graficos_Graficos.cola.length > 0 && window.performance.now() - inicio < limite) ((rte_graficos_Graficos.urgentes.length > 0 ? rte_graficos_Graficos.urgentes : rte_graficos_Graficos.cola).shift())();
+	while(rte_graficos_Graficos.urgentes.length + rte_graficos_Graficos.cola.length > 0 && window.performance.now() - inicio < limite) (rte_graficos_Graficos.urgentes.length > 0 ? rte_graficos_Graficos.urgentes : rte_graficos_Graficos.cola).shift().f();
 	if(rte_graficos_Graficos.urgentes.length + rte_graficos_Graficos.cola.length > 0) {
-		haxe_Timer.delay(rte_graficos_Graficos.seguir,0);
+		haxe_Timer.delay(rte_graficos_Graficos.seguir,rte_Tapa.puesta || rte_graficos_Graficos.urgentes.length > 0 ? 0 : 25);
 	} else {
 		rte_graficos_Graficos.trabajando = false;
 	}
+};
+rte_graficos_Graficos.tener = function(recurso,nombre,listo) {
+	var d = recurso == null ? null : Reflect.getProperty(recurso,"appDomain");
+	if(d == null || !((d) instanceof rte_graficos_Dominio)) {
+		return true;
+	}
+	return d.preparado(nombre,listo);
 };
 rte_graficos_Graficos.pendientes = function(n) {
 	var w = window;
 	w.EANDA_PENDIENTES = (w.EANDA_PENDIENTES == null ? 0 : w.EANDA_PENDIENTES) + n;
 };
 rte_graficos_Graficos.letras = function(v) {
+	if(typeof v.toBase64 == 'function') {
+		return v.toBase64();
+	}
 	var s = "";
 	var i = 0;
 	while(i < v.length) {
@@ -333470,6 +334263,9 @@ rte_graficos_Graficos.cargar = function(url,listo,error) {
 		listo(rte_graficos_Graficos.listas.h[url]);
 		return;
 	}
+	if(url.indexOf("/sound/") >= 0) {
+		rte_graficos_Graficos.atras(url);
+	}
 	var cuenta = url.indexOf("/sound/") >= 0 ? 0 : 1;
 	rte_graficos_Graficos.pendientes(cuenta);
 	var bien = function(l) {
@@ -333501,6 +334297,7 @@ rte_graficos_Graficos.cargar = function(url,listo,error) {
 		var todo = b;
 		var faltan = 1;
 		var fallo = false;
+		var sueltos = rte_graficos_Graficos.SUELTOS.match(url) ? lib.porPedir(todo) : null;
 		var uno = function() {
 			faltan -= 1;
 			if(faltan == 0 && !fallo) {
@@ -333520,11 +334317,11 @@ rte_graficos_Graficos.cargar = function(url,listo,error) {
 			if(s.t == "a") {
 				lib.ponSonido(id[0],rte_Voces.elegir(s.k,todo.sub(s.o,s.l)));
 			}
-			if(s.t != "i") {
+			if(s.t != "i" || sueltos != null && sueltos.h.hasOwnProperty(id[0])) {
 				continue;
 			}
 			faltan += 1;
-			rte_graficos_Graficos.decodificar(todo,s.o,s.l,url.indexOf("/displays/") >= 0,(function(id) {
+			rte_graficos_Graficos.decodificar(url,todo,s.o,s.l,(function(id) {
 				return function(d) {
 					lib.ponImagen(id[0],d);
 					uno();
@@ -333634,6 +334431,20 @@ var rte_graficos_LineaTiempo = function(lib,s) {
 };
 $hxClasses["rte.graficos.LineaTiempo"] = rte_graficos_LineaTiempo;
 rte_graficos_LineaTiempo.__name__ = "rte.graficos.LineaTiempo";
+rte_graficos_LineaTiempo.limpiar = function(h,v) {
+	if(h.color == true && v.x == null) {
+		h.o.get_transform().set_colorTransform(new openfl_geom_ColorTransform());
+		h.color = false;
+	}
+	if(h.filtro == true && v.f == null) {
+		h.o.set_filters(null);
+		h.filtro = false;
+	}
+	if(h.mezcla == true && v.b == null) {
+		h.o.set_blendMode(10);
+		h.mezcla = false;
+	}
+};
 rte_graficos_LineaTiempo.control = function(c) {
 	var m = c.get_transform().get_matrix();
 	var sx = Math.sqrt(m.a * m.a + m.b * m.b);
@@ -333836,6 +334647,7 @@ rte_graficos_LineaTiempo.prototype = $extend(openfl_display_Timeline.prototype,{
 				if(v.c != h.c) {
 					this.cambiar(h,v);
 				}
+				rte_graficos_LineaTiempo.limpiar(h,v);
 				this.propiedades(h,v);
 			}
 		}
@@ -333936,6 +334748,15 @@ rte_graficos_LineaTiempo.prototype = $extend(openfl_display_Timeline.prototype,{
 			}
 		} else if(h.m == null) {
 			h.m = [1,0,0,1,0,0];
+		}
+		if(o.x != null) {
+			h.color = true;
+		}
+		if(o.f != null) {
+			h.filtro = true;
+		}
+		if(o.b != null) {
+			h.mezcla = true;
 		}
 		rte_graficos_Biblioteca.poner(h.o,o);
 	}
@@ -367966,6 +368787,9 @@ zlabs_resource_ResourceManager.prototype = {
 			zlabs_debug_Logger.error(this,"load","Cannot load a " + Std.string(resourceType) + " with empty filename.");
 			return null;
 		}
+		if(!lowPriority) {
+			rte_graficos_Graficos.adelante(filename);
+		}
 		var resourceIdentifier = filename.toLowerCase() + Std.string(resourceType);
 		resource = this._resources.get(resourceIdentifier);
 		if(Boolean(resource) && resource.get_isLowPriority() && !resource.get_isLoaded() && !lowPriority) {
@@ -378074,6 +378898,17 @@ resources_FontMapperLatin.FUTURA_CONDEXTBD_FONT = "FuturaStdCondExtraBdEmbed";
 resources_FontMapperLatin.fontMappings = { "CCSmash" : { "name" : "CCSmashEmbed", "embeds" : true}, "CCSmash Regular" : { "name" : "CCSmashEmbed", "embeds" : true}, "Futura Std Heavy" : { "name" : "FuturaStdHeavyEmbed", "embeds" : true}, "Futura Std Medium" : { "name" : "FuturaStdMediumEmbed", "embeds" : true}, "FuturaStd-Medium" : { "name" : "FuturaStdMediumEmbed", "embeds" : true}, "Futura Std Condensed ExtBd" : { "name" : "FuturaStdCondExtraBdEmbed", "embeds" : true}, "Futura Std Extra Bold Condensed" : { "name" : "FuturaStdCondExtraBdEmbed", "embeds" : true}, "_sans" : { "name" : "Arial", "embeds" : false}, "Arial" : { "name" : "Arial", "embeds" : false}};
 resources_PostLoadManager.__hecho_instance = false;
 rte_Clases.alias = new haxe_ds_StringMap();
+rte_Clasico.MEMORIA = "empires_hud";
+rte_Clasico.F = 0.463;
+rte_Clasico.ALTO = -19.8;
+rte_Clasico.DERECHA = 185.0;
+rte_Clasico.ANCHO_DER = 490.0;
+rte_Clasico.puesto = false;
+rte_Clasico.dibujos = new haxe_ds_StringMap();
+rte_Clasico.devolver = [];
+rte_Clasico.sobre = "up";
+rte_Clasico.sobreVersus = "up";
+rte_Clasico.PIEZAS = ["marco_izq","marco_med","marco_der","bandera","chat","store_up","store_over","store_down","inventory_up","inventory_over","inventory_down","edit_up","edit_over","edit_down","exit_up","exit_over","exit_down","home_up","home_over","home_down","globe_up","globe_over","globe_down","globe_locked","versus_up","versus_over","versus_down","versus_locked"];
 rte_ConexionAmf.tiempo = 0;
 rte_Editor.AZUL = "#7fb4ff";
 rte_Editor.abridor = null;
@@ -378142,6 +378977,20 @@ rte_Toques.iman = null;
 rte_Toques.asida = null;
 rte_Toques.desde = null;
 rte_Toques.recorre = false;
+rte_Voces.alEmpezar = (function($this) {
+	var $r;
+	var _g = new haxe_ds_StringMap();
+	{
+		var value = rte_Voces.anotado("music");
+		_g.h["music"] = value;
+	}
+	{
+		var value = rte_Voces.anotado("sfx");
+		_g.h["sfx"] = value;
+	}
+	$r = _g;
+	return $r;
+}(this));
 rte_Voces.refuerzos = (function($this) {
 	var $r;
 	var _g = new haxe_ds_StringMap();
@@ -378161,7 +379010,9 @@ rte_graficos_Graficos.listas = new haxe_ds_StringMap();
 rte_graficos_Graficos.pendientesDeVer = [];
 rte_graficos_Graficos.cola = [];
 rte_graficos_Graficos.urgentes = [];
+rte_graficos_Graficos.sinPrisa = new haxe_ds_StringMap();
 rte_graficos_Graficos.trabajando = false;
+rte_graficos_Graficos.SUELTOS = new EReg("_Icons[^/]*\\.swf$|assets/game/(season|units|decorations|buildings|buildables|consumables|crops)/[^/]*\\.swf$","i");
 rte_reglas_Partida.LLAVE = "empires_partida_1";
 rte_reglas_Partida.CARPETA = "datos/reglas/";
 rte_reglas_Partida.pendiente = false;

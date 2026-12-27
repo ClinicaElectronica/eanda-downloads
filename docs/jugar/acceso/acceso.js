@@ -268,11 +268,15 @@ var Acceso = (function() {
 			a('Juega con tu cuenta en un solo dispositivo a la vez. Tu partida se guarda sola en el servidor y puedes continuarla en otro.', 'Play with your account on one device at a time. Your game is saved on the server by itself and you can continue it on another device.');
 			if (!movil) a('¿Va lento? Usa una versión reciente de Chrome, Edge o Safari, cierra otras pestañas y activa la aceleración por hardware del navegador.', 'Running slow? Use a recent version of Chrome, Edge or Safari, close other tabs and turn on hardware acceleration in your browser.');
 			else a('¿Va lento? Cierra otras pestañas y aplicaciones, y elige «Fluidos» en Gráficos, en la pantalla de inicio.', 'Running slow? Close other tabs and apps, and choose "Fluidos" under Gráficos on the start screen.');
+			if (movil && !iphone) a('¿Quieres jugar mucho más fluido? Descarga gratis el juego para Android en eanda-strategy-commons.lovable.app y entra con tu misma cuenta.', 'Want a much smoother game? Download the free Android app at eanda-strategy-commons.lovable.app and sign in with the same account.');
+			else a('¿Tienes un teléfono Android? Descarga gratis el juego en eanda-strategy-commons.lovable.app: es mucho más fluido y continúas con tu misma cuenta.', 'Do you have an Android phone? Download the free game at eanda-strategy-commons.lovable.app: it runs much smoother and you continue with the same account.');
 			if (iphone) c('Para jugar sin las barras del navegador, usa Compartir y «Agregar a pantalla de inicio».', 'To play without the browser bars, use Share and "Add to Home Screen".');
 			if (!movil) c('El botón de pantalla completa está arriba a la derecha. Con la tecla Esc vuelves a la ventana.', 'The full screen button is at the top right. Press Esc to go back to the window.');
 		} else {
 			a('Sin iniciar sesión, tu partida se guarda solo en este teléfono. Con tu cuenta juegas en línea y continúas en el navegador.', 'Without signing in, your game is saved only on this phone. With your account you play online and can continue in the browser.');
 		}
+		if (nueva || !enApp) a(enApp ? 'La primera vez que abres una ventana, sus iconos tardan un momento porque se preparan en ese instante. La segunda vez abre casi de inmediato.' : 'La primera vez que abres una ventana, ella y sus iconos tardan porque se descargan en ese momento y se guardan en tu equipo. La segunda vez abre casi de inmediato.',
+			enApp ? 'The first time you open a window its icons take a moment because they are prepared right then. The second time it opens almost at once.' : 'The first time you open a window, it and its icons take a while because they are downloaded right then and kept on your device. The second time it opens almost at once.');
 		if (movil) {
 			c('Un toque elige un edificio y el segundo toque lo usa.', 'One tap selects a building and the second tap uses it.');
 			c('Acerca o aleja tu isla con dos dedos.', 'Zoom your island in or out with two fingers.');
@@ -480,22 +484,40 @@ var Acceso = (function() {
 	// Solo dentro de la app. Misma pantalla y mensajes que update_gate_355b.gd; la app baja y comprueba los archivos (Novedades.java).
 	var APP = window.EANDA_APP && window.EANDA_APP.buscar ? window.EANDA_APP : null, alAvisar = null;
 	function espera(ms) { return new Promise(function(f) { setTimeout(f, ms); }); }
+	/** Se comprueba mientras el jugador ya ve la pantalla de inicio: con internet lento detenia la entrada hasta 20 segundos. **/
+	var revision = { lista: !APP, bajando: false, apk: null, seguir: [] };
+	function revisado() { alAvisar = null; revision.lista = true; revision.bajando = false; revision.seguir.splice(0).forEach(function(f) { f(); }); }
 	function buscarNovedades() {
-		if (!APP) return Promise.resolve();
-		cargando('Comprobando actualizaciones…');
-		return new Promise(function(seguir) {
-			var plazo = setTimeout(terminar, 20000);
-			function terminar() { clearTimeout(plazo); alAvisar = null; ocupado = false; seguir(); }
-			alAvisar = async function(estado, hechos, total, texto) {
-				clearTimeout(plazo);
-				if (estado == 'descargando') decir('Descargando actualización… ' + (total > 0 ? Math.max(0, Math.min(100, Math.floor(100 * hechos / total))) : 0) + ' %');
-				else if (estado == 'lista') { decir('Actualización descargada (100 %). Abriendo el juego…'); await espera(900); APP.aplicar(); }
-				else if (estado == 'fallo') { decir('Descarga incompleta. Se conserva la versión anterior.'); await espera(1500); terminar(); }
-				else if (estado == 'apk') { alAvisar = null; ocupado = false; pantallaAcceso(); avisarApk(texto, hechos == 1, seguir); }
-				else terminar();
-			};
-			try { APP.buscar(); } catch (e) { terminar(); }
-		});
+		if (!APP) return;
+		var plazo = setTimeout(revisado, 20000);
+		alAvisar = async function(estado, hechos, total, texto) {
+			clearTimeout(plazo);
+			// Con la isla ya abriendose no se interrumpe: la version nueva queda lista para la proxima vez.
+			if (pedido) return estado == 'descargando' ? null : revisado();
+			if (estado == 'descargando') {
+				var m = 'Descargando actualización… ' + (total > 0 ? Math.max(0, Math.min(100, Math.floor(100 * hechos / total))) : 0) + ' %';
+				if (!revision.bajando) { revision.bajando = true; forma = null; cargando(m); } else decir(m);
+			} else if (estado == 'lista') { decir('Actualización descargada (100 %). Abriendo el juego…'); await espera(900); APP.aplicar(); }
+			else if (estado == 'fallo') {
+				if (revision.bajando) { decir('Descarga incompleta. Se conserva la versión anterior.'); await espera(1500); ocupado = false; if (!revision.seguir.length) pintar(); }
+				revisado();
+			} else if (estado == 'apk') {
+				revision.apk = [texto, hechos == 1];
+				if (!ocupado) { forma = null; mostrarApk(); }
+				revisado();
+			} else revisado();
+		};
+		try { APP.buscar(); } catch (e) { revisado(); }
+	}
+	function mostrarApk() { var d = revision.apk; revision.apk = null; return new Promise(function(f) { avisarApk(d[0], d[1], f); }); }
+	/** Antes de abrir la isla: una descarga en curso se termina; una comprobacion que no contesta no detiene mas de 2.5 segundos. **/
+	async function esperarNovedades() {
+		if (!revision.lista) {
+			cargando('Comprobando actualizaciones…');
+			await Promise.race([new Promise(function(f) { revision.seguir.push(f); }), espera(2500).then(function() { if (revision.bajando) return new Promise(function(f) { revision.seguir.push(f); }); })]);
+			ocupado = false;
+		}
+		if (revision.apk) { pantallaAcceso(); await mostrarApk(); }
 	}
 	/** Los cambios de la propia app no caben en una actualizacion: se baja el instalador de la pagina. **/
 	function avisarApk(enlace, obligatoria, seguir) {
@@ -516,8 +538,12 @@ var Acceso = (function() {
 		window.EANDA_IDIOMA = { codigo: idioma, computadora: (a[0] || {}).computadora, textos: Object.assign({}, (a[1] || {}).textos, (a[0] || {}).textos), formas: Object.assign({}, (a[1] || {}).formas, (a[0] || {}).formas) };
 	}
 
+	var abriendo = false;
 	async function abrir() {
-		if (pedido) return;
+		if (pedido || abriendo) return;
+		abriendo = true;
+		await esperarNovedades();
+		abriendo = false;
 		pedido = true;
 		cargando('Cargando tu imperio…');
 		try { await Descarga.completa(function(n) { decir('Cargando tu imperio… ' + n + ' %'); }); }
@@ -632,7 +658,7 @@ var Acceso = (function() {
 			clearTimeout(ultimo); ultimo = setTimeout(function() { var a = document.activeElement; if (!(a && a.tagName == 'INPUT' && a.type != 'checkbox' && matchMedia('(pointer: coarse)').matches)) pintar(); }, 60);
 		});
 		idioma = parametros.get('idioma') || lee('eanda_idioma') || 'es';
-		await buscarNovedades();
+		buscarNovedades();
 		if (!SOLO_CUENTA && (parametros.get('prueba') == '1' || parametros.get('directo') == '1')) return abrir();
 		pantallaAcceso();
 		if (volver && volver.pase) { correo = volver.correo; entrar(volver.pase); }
