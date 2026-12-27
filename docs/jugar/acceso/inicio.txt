@@ -20,9 +20,10 @@ recursos/fuentes/FuturaStdMediumEmbed.ttf
 recursos/fuentes/CCSmashEmbed.ttf
 recursos/fuentes/FuturaStdHeavyEmbed.ttf
 recursos/fuentes/FuturaStdCondExtraBdEmbed.ttf
-datos/questSettings_with_fixes.xml
-datos/en_US.xml
-datos/gameSettings_with_fixes.xml
+datos/arbol.json
+datos/arbol_questSettings.xml
+datos/arbol_en_US.xml
+datos/arbol_gameSettings.xml
 recursos/assets/sound/game/GameSounds_0.swf.json
 recursos/assets/sound/game/GameSounds_0.swf.img
 recursos/assets/game/terrain/Island3_Tileset_ENV.swf

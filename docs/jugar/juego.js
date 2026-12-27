@@ -1854,7 +1854,7 @@ ApplicationMain.main = function() {
 };
 ApplicationMain.create = function(config) {
 	var app = new openfl_display_Application();
-	app.meta.h["build"] = "37";
+	app.meta.h["build"] = "38";
 	app.meta.h["company"] = "EANDA";
 	app.meta.h["file"] = "juego";
 	app.meta.h["name"] = "Empires";
@@ -4876,8 +4876,19 @@ var Inicio = function() {
 	Medidor.iniciar();
 	var nueva = $global.location.search.indexOf("nueva=1") >= 0;
 	var prueba = $global.location.search.indexOf("prueba=1") >= 0;
-	rte_reglas_Partida.iniciar(nueva,prueba,function() {
-		rte_graficos_Graficos.iniciar($bind(_gthis,_gthis.abrir));
+	rte_reglas_Partida.preparar(prueba,function() {
+		rte_graficos_Graficos.iniciar(function() {
+			var entra = function() {
+				rte_reglas_Partida.iniciar(nueva,prueba);
+				_gthis.abrir();
+			};
+			var w = window;
+			if(w.EANDA_ESPERA == null) {
+				entra();
+			} else {
+				w.EANDA_ESPERA.then(entra);
+			}
+		});
 	});
 };
 $hxClasses["Inicio"] = Inicio;
@@ -4921,7 +4932,7 @@ Inicio.funcionesDePagina = function() {
 Inicio.__super__ = openfl_display_Sprite;
 Inicio.prototype = $extend(openfl_display_Sprite.prototype,{
 	abrir: function() {
-		var p = { serverTime : Std.string(Math.floor(new Date().getTime() / 1000)), sn_app_url : "", app_url : "", asset_url : "recursos/", game_config_url : "datos/gameSettings_with_fixes.xml", localization_url : "datos/en_US.xml", quest_url : "datos/questSettings_with_fixes.xml"};
+		var p = { serverTime : Std.string(Math.floor(new Date().getTime() / 1000)), sn_app_url : "", app_url : "", asset_url : "recursos/", game_config_url : "datos/arbol_gameSettings.xml", localization_url : "datos/arbol_en_US.xml", quest_url : "datos/arbol_questSettings.xml"};
 		var pagina = this.stage == null || this.stage.get_loaderInfo() == null ? null : this.stage.get_loaderInfo().parameters;
 		if(pagina != null) {
 			var _g = 0;
@@ -10311,14 +10322,43 @@ XmlType.toString = function(this1) {
 	}
 };
 var Xml = function(nodeType) {
+	this.porAtr = -1;
+	this.porHijos = -1;
 	this.nodeType = nodeType;
+	this.porHijos = -1;
 	this.children = Xml.NADA;
+	this.porAtr = -1;
 	this.atr = Xml.SIN;
 };
 $hxClasses["Xml"] = Xml;
 Xml.__name__ = "Xml";
 Xml.parse = function(str) {
 	return haxe_xml_Parser.parse(str);
+};
+Xml.guardado = function(p) {
+	var c = Xml.datos[p];
+	var tipo = c & 3;
+	var x = new Xml(tipo == 0 ? Xml.Element : tipo == 1 ? Xml.PCData : Xml.CData);
+	if(tipo != 0) {
+		var v = Xml.textos[c >> 2];
+		if(x.nodeType == Xml.Document || x.nodeType == Xml.Element) {
+			throw haxe_Exception.thrown("Bad node type, unexpected " + (x.nodeType == null ? "null" : XmlType.toString(x.nodeType)));
+		}
+		x.nodeValue = v;
+		return x;
+	}
+	var v = Xml.textos[c >> 2];
+	if(x.nodeType != Xml.Element) {
+		throw haxe_Exception.thrown("Bad node type, expected Element but found " + (x.nodeType == null ? "null" : XmlType.toString(x.nodeType)));
+	}
+	x.nodeName = v;
+	if(Xml.datos[p + 1] > 0) {
+		x.porAtr = p;
+	}
+	if(Xml.datos[p + 2] > 0) {
+		x.porHijos = p;
+	}
+	return x;
 };
 Xml.createElement = function(name) {
 	var xml = new Xml(Xml.Element);
@@ -10378,6 +10418,60 @@ Xml.prototype = {
 	,parent: null
 	,children: null
 	,atr: null
+	,porHijos: null
+	,porAtr: null
+	,get_children: function() {
+		if(this.porHijos >= 0) {
+			this.abrirHijos();
+		}
+		return this.children;
+	}
+	,set_children: function(v) {
+		this.porHijos = -1;
+		return this.children = v;
+	}
+	,get_atr: function() {
+		if(this.porAtr >= 0) {
+			this.abrirAtr();
+		}
+		return this.atr;
+	}
+	,set_atr: function(v) {
+		this.porAtr = -1;
+		return this.atr = v;
+	}
+	,abrirAtr: function() {
+		var p = this.porAtr;
+		var n = Xml.datos[p + 1] * 2;
+		var r = [];
+		this.porAtr = -1;
+		var _g = 0;
+		var _g1 = n;
+		while(_g < _g1) {
+			var i = _g++;
+			r.push(Xml.textos[Xml.datos[p + 4 + i]]);
+		}
+		this.porAtr = -1;
+		this.atr = r;
+	}
+	,abrirHijos: function() {
+		var p = this.porHijos;
+		var n = Xml.datos[p + 2];
+		var q = p + 4 + Xml.datos[p + 1] * 2;
+		var r = [];
+		this.porHijos = -1;
+		var _g = 0;
+		var _g1 = n;
+		while(_g < _g1) {
+			var _ = _g++;
+			var h = Xml.guardado(q);
+			h.parent = this;
+			r.push(h);
+			q += (Xml.datos[q] & 3) != 0 ? 1 : Xml.datos[q + 3];
+		}
+		this.porHijos = -1;
+		this.children = r;
+	}
 	,get_nodeName: function() {
 		if(this.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
@@ -10406,6 +10500,9 @@ Xml.prototype = {
 		if(this.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
 		}
+		if(this.porAtr >= 0) {
+			this.abrirAtr();
+		}
 		var a = this.atr;
 		var i = 0;
 		var n = a.length;
@@ -10421,6 +10518,9 @@ Xml.prototype = {
 		if(this.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
 		}
+		if(this.porAtr >= 0) {
+			this.abrirAtr();
+		}
 		var a = this.atr;
 		var i = 0;
 		var n = a.length;
@@ -10432,6 +10532,7 @@ Xml.prototype = {
 			i += 2;
 		}
 		if(a == Xml.SIN) {
+			this.porAtr = -1;
 			this.atr = [att,value];
 		} else {
 			a.push(att);
@@ -10441,6 +10542,9 @@ Xml.prototype = {
 	,remove: function(att) {
 		if(this.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
+		}
+		if(this.porAtr >= 0) {
+			this.abrirAtr();
 		}
 		var a = this.atr;
 		var i = 0;
@@ -10455,6 +10559,9 @@ Xml.prototype = {
 	,exists: function(att) {
 		if(this.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
+		}
+		if(this.porAtr >= 0) {
+			this.abrirAtr();
 		}
 		var a = this.atr;
 		var i = 0;
@@ -10473,7 +10580,16 @@ Xml.prototype = {
 		}
 		var r = [];
 		var i = 0;
-		while(i < this.atr.length) {
+		while(true) {
+			if(this.porAtr >= 0) {
+				this.abrirAtr();
+			}
+			if(!(i < this.atr.length)) {
+				break;
+			}
+			if(this.porAtr >= 0) {
+				this.abrirAtr();
+			}
 			r.push(this.atr[i]);
 			i += 2;
 		}
@@ -10483,6 +10599,9 @@ Xml.prototype = {
 		if(this.nodeType != Xml.Document && this.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
 		}
+		if(this.porHijos >= 0) {
+			this.abrirHijos();
+		}
 		return new haxe_iterators_ArrayIterator(this.children);
 	}
 	,elements: function() {
@@ -10491,6 +10610,9 @@ Xml.prototype = {
 		}
 		var _g = [];
 		var _g1 = 0;
+		if(this.porHijos >= 0) {
+			this.abrirHijos();
+		}
 		var _g2 = this.children;
 		while(_g1 < _g2.length) {
 			var child = _g2[_g1];
@@ -10508,6 +10630,9 @@ Xml.prototype = {
 		}
 		var _g = [];
 		var _g1 = 0;
+		if(this.porHijos >= 0) {
+			this.abrirHijos();
+		}
 		var _g2 = this.children;
 		while(_g1 < _g2.length) {
 			var child = _g2[_g1];
@@ -10532,6 +10657,9 @@ Xml.prototype = {
 		if(this.nodeType != Xml.Document && this.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
 		}
+		if(this.porHijos >= 0) {
+			this.abrirHijos();
+		}
 		return this.children[0];
 	}
 	,firstElement: function() {
@@ -10539,6 +10667,9 @@ Xml.prototype = {
 			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
 		}
 		var _g = 0;
+		if(this.porHijos >= 0) {
+			this.abrirHijos();
+		}
 		var _g1 = this.children;
 		while(_g < _g1.length) {
 			var child = _g1[_g];
@@ -10556,9 +10687,16 @@ Xml.prototype = {
 		if(x.parent != null) {
 			x.parent.removeChild(x);
 		}
+		if(this.porHijos >= 0) {
+			this.abrirHijos();
+		}
 		if(this.children == Xml.NADA) {
+			this.porHijos = -1;
 			this.children = [x];
 		} else {
+			if(this.porHijos >= 0) {
+				this.abrirHijos();
+			}
 			this.children.push(x);
 		}
 		x.parent = this;
@@ -10566,6 +10704,9 @@ Xml.prototype = {
 	,removeChild: function(x) {
 		if(this.nodeType != Xml.Document && this.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
+		}
+		if(this.porHijos >= 0) {
+			this.abrirHijos();
 		}
 		if(HxOverrides.remove(this.children,x)) {
 			x.parent = null;
@@ -10578,10 +10719,21 @@ Xml.prototype = {
 			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
 		}
 		if(x.parent != null) {
-			HxOverrides.remove(x.parent.children,x);
+			var _this = x.parent;
+			if(_this.porHijos >= 0) {
+				_this.abrirHijos();
+			}
+			HxOverrides.remove(_this.children,x);
+		}
+		if(this.porHijos >= 0) {
+			this.abrirHijos();
 		}
 		if(this.children == Xml.NADA) {
+			this.porHijos = -1;
 			this.children = [];
+		}
+		if(this.porHijos >= 0) {
+			this.abrirHijos();
 		}
 		this.children.splice(pos,0,x);
 		x.parent = this;
@@ -10595,7 +10747,7 @@ Xml.prototype = {
 		}
 	}
 	,__class__: Xml
-	,__properties__: {set_nodeValue:"set_nodeValue",get_nodeValue:"get_nodeValue",set_nodeName:"set_nodeName",get_nodeName:"get_nodeName"}
+	,__properties__: {set_atr:"set_atr",get_atr:"get_atr",set_children:"set_children",get_children:"get_children",set_nodeValue:"set_nodeValue",get_nodeValue:"get_nodeValue",set_nodeName:"set_nodeName",get_nodeName:"get_nodeName"}
 };
 var zlabs_ZGameBase = function(param1) {
 	openfl_display_Sprite.call(this);
@@ -19870,6 +20022,9 @@ rte_RteXml.analizar = function(s) {
 	if(s == null || StringTools.trim(s) == "") {
 		return Xml.createElement("");
 	}
+	if(StringTools.startsWith(s,"ARBOL:")) {
+		return rte_Arbol.raiz(StringTools.trim(HxOverrides.substr(s,"ARBOL:".length,null)));
+	}
 	var d = Xml.parse(s);
 	var r = d.firstElement();
 	if(r == null) {
@@ -19897,6 +20052,9 @@ rte_RteXml.unico = function(s) {
 rte_RteXml.limpiar = function(x) {
 	var q = [];
 	var _g = 0;
+	if(x.porHijos >= 0) {
+		x.abrirHijos();
+	}
 	var _g1 = x.children;
 	while(_g < _g1.length) {
 		var h = _g1[_g];
@@ -19931,7 +20089,9 @@ rte_RteXml.limpiar = function(x) {
 			h.parent = null;
 		}
 	}
-	x.children = q.length == 0 ? Xml.NADA : q.slice();
+	var v = q.length == 0 ? Xml.NADA : q.slice();
+	x.porHijos = -1;
+	x.children = v;
 	if(x.nodeType != Xml.Element) {
 		throw haxe_Exception.thrown("Bad node type, expected Element but found " + (x.nodeType == null ? "null" : XmlType.toString(x.nodeType)));
 	}
@@ -19940,16 +20100,24 @@ rte_RteXml.limpiar = function(x) {
 		throw haxe_Exception.thrown("Bad node type, expected Element but found " + (x.nodeType == null ? "null" : XmlType.toString(x.nodeType)));
 	}
 	x.nodeName = v;
+	if(x.porAtr >= 0) {
+		x.abrirAtr();
+	}
 	if(x.atr.length > 0) {
 		var _g = [];
 		var _g1 = 0;
+		if(x.porAtr >= 0) {
+			x.abrirAtr();
+		}
 		var _g2 = x.atr;
 		while(_g1 < _g2.length) {
 			var a = _g2[_g1];
 			++_g1;
 			_g.push(rte_RteXml.unico(a));
 		}
-		x.atr = _g.slice();
+		var v = _g.slice();
+		x.porAtr = -1;
+		x.atr = v;
 	}
 };
 rte_RteXml.entero = function(s) {
@@ -20032,6 +20200,9 @@ rte_RteXml.hijosDe = function(e,n,r) {
 		return;
 	}
 	var _g = 0;
+	if(e.porHijos >= 0) {
+		e.abrirHijos();
+	}
 	var _g1 = e.children;
 	while(_g < _g1.length) {
 		var c = _g1[_g];
@@ -20071,6 +20242,9 @@ rte_RteXml.children = function(x) {
 		if(e.nodeType == 0) {
 			if(e.nodeType != Xml.Document && e.nodeType != Xml.Element) {
 				throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+			}
+			if(e.porHijos >= 0) {
+				e.abrirHijos();
 			}
 			var _g_current = 0;
 			var _g_array = e.children;
@@ -20374,6 +20548,9 @@ rte_RteXml.textoXml = function(x) {
 	if(x.nodeType != Xml.Document && x.nodeType != Xml.Element) {
 		throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (x.nodeType == null ? "null" : XmlType.toString(x.nodeType)));
 	}
+	if(x.porHijos >= 0) {
+		x.abrirHijos();
+	}
 	var _g_current = 0;
 	var _g_array = x.children;
 	while(_g_current < _g_array.length) {
@@ -20474,6 +20651,9 @@ rte_RteXml.copia = function(x) {
 		}
 		if(x.nodeType != Xml.Document && x.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (x.nodeType == null ? "null" : XmlType.toString(x.nodeType)));
+		}
+		if(x.porHijos >= 0) {
+			x.abrirHijos();
 		}
 		var _g_current = 0;
 		var _g_array = x.children;
@@ -21092,6 +21272,9 @@ haxe_xml_Printer.prototype = {
 				if(value.nodeType != Xml.Document && value.nodeType != Xml.Element) {
 					throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (value.nodeType == null ? "null" : XmlType.toString(value.nodeType)));
 				}
+				if(value.porHijos >= 0) {
+					value.abrirHijos();
+				}
 				var _g_current = 0;
 				var _g_array = value.children;
 				while(_g_current < _g_array.length) {
@@ -21175,6 +21358,9 @@ haxe_xml_Printer.prototype = {
 			if(value.nodeType != Xml.Document && value.nodeType != Xml.Element) {
 				throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (value.nodeType == null ? "null" : XmlType.toString(value.nodeType)));
 			}
+			if(value.porHijos >= 0) {
+				value.abrirHijos();
+			}
 			var _g_current = 0;
 			var _g_array = value.children;
 			while(_g_current < _g_array.length) {
@@ -21195,6 +21381,9 @@ haxe_xml_Printer.prototype = {
 	,hasChildren: function(value) {
 		if(value.nodeType != Xml.Document && value.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (value.nodeType == null ? "null" : XmlType.toString(value.nodeType)));
+		}
+		if(value.porHijos >= 0) {
+			value.abrirHijos();
 		}
 		var _g_current = 0;
 		var _g_array = value.children;
@@ -22430,6 +22619,24 @@ compat_XMLList.iterator = function(this1) {
 };
 compat_XMLList.___hijos = function(this1,name) {
 	return rte_RteXml.child(this1,name);
+};
+var rte_Arbol = function() { };
+$hxClasses["rte.Arbol"] = rte_Arbol;
+rte_Arbol.__name__ = "rte.Arbol";
+rte_Arbol.cargar = function(b) {
+	var largo = new Int32Array(b,0,1)[0];
+	var indice = JSON.parse(new TextDecoder("utf-8").decode(new Uint8Array(b,4,largo)));
+	var ini = 4 + largo + 3 & -4;
+	Xml.datos = new Int32Array(b,ini,b.byteLength - ini >> 2);
+	Xml.textos = indice.textos;
+	rte_Arbol.raices = indice.raices;
+};
+rte_Arbol.raiz = function(nombre) {
+	var p = Reflect.field(rte_Arbol.raices,nombre);
+	if(p == null) {
+		throw haxe_Exception.thrown("No esta en arbol.json: " + nombre);
+	}
+	return Xml.guardado(p);
 };
 var haxe_ds_StringMap = function() {
 	this.h = Object.create(null);
@@ -268283,7 +268490,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 240294;
+	this.version = 58871;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -272967,11 +273174,12 @@ openfl_display_DisplayObjectRenderer.prototype = $extend(openfl_events_EventDisp
 						while(_g < _g1.length) {
 							var filter = _g1[_g];
 							++_g;
-							if(filter.__preserveObject) {
+							var listo = bitmap2 != bitmap && openfl_display__$internal_BrilloEanda.aplicar(filter,bitmap2,bitmap);
+							if(filter.__preserveObject && !listo) {
 								bitmap3.copyPixels(bitmap,bitmap.rect,destPoint);
 							}
-							lastBitmap = filter.__applyFilter(bitmap2,bitmap,bitmap.rect,destPoint);
-							if(filter.__preserveObject) {
+							lastBitmap = listo ? bitmap2 : filter.__applyFilter(bitmap2,bitmap,bitmap.rect,destPoint);
+							if(filter.__preserveObject && !listo) {
 								lastBitmap.draw(bitmap3,null,displayObject.__objectTransform != null ? displayObject.__objectTransform.__colorTransform : null);
 							}
 							filter.__renderDirty = false;
@@ -273279,6 +273487,7 @@ openfl_display_CanvasRenderer.prototype = $extend(openfl_display_DisplayObjectRe
 	}
 	,__popMask: function() {
 		this.context.restore();
+		this.__blendMode = null;
 	}
 	,__popMaskObject: function(object,handleScrollRect) {
 		if(handleScrollRect == null) {
@@ -273293,6 +273502,7 @@ openfl_display_CanvasRenderer.prototype = $extend(openfl_display_DisplayObjectRe
 	}
 	,__popMaskRect: function() {
 		this.context.restore();
+		this.__blendMode = null;
 	}
 	,__pushMask: function(mask) {
 		this.context.save();
@@ -273356,6 +273566,10 @@ openfl_display_CanvasRenderer.prototype = $extend(openfl_display_DisplayObjectRe
 		}
 	}
 	,__renderDrawableMask: function(object) {
+		if(object == null) {
+			return;
+		}
+		this.setTransform(object.__renderTransform,this.context);
 		if(object == null) {
 			return;
 		}
@@ -274503,6 +274717,7 @@ openfl_display_GradientType.toString = function(this1) {
 };
 var openfl_display_Graphics = function(owner) {
 	this.__compartido = false;
+	this.__relleno = null;
 	this.__repite = false;
 	this.__formaN = 0;
 	this.__forma = 0;
@@ -274565,6 +274780,7 @@ openfl_display_Graphics.prototype = {
 	,__forma: null
 	,__formaN: null
 	,__repite: null
+	,__relleno: null
 	,__compartido: null
 	,beginBitmapFill: function(bitmap,matrix,repeat,smooth) {
 		if(smooth == null) {
@@ -274651,6 +274867,7 @@ openfl_display_Graphics.prototype = {
 		}
 		this.__forma = 0;
 		this.__repite = false;
+		this.__relleno = null;
 		this.__usedShaderBuffers.clear();
 		this.__commands.clear();
 		this.__strokePadding = 0;
@@ -274676,6 +274893,7 @@ openfl_display_Graphics.prototype = {
 		this.__forma = sourceGraphics.__forma;
 		this.__formaN = sourceGraphics.__formaN;
 		this.__repite = sourceGraphics.__repite;
+		this.__relleno = sourceGraphics.__relleno;
 	}
 	,cubicCurveTo: function(controlX1,controlY1,controlX2,controlY2,anchorX,anchorY) {
 		var xs = this.__findExtrema(this.__positionX,controlX1,controlX2,anchorX);
@@ -280711,10 +280929,15 @@ openfl_display_Stage.prototype = $extend(openfl_display_DisplayObjectContainer.p
 			}
 		}
 		this.__deltaTime = 0;
+		if(rte_Tapa.puesta) {
+			this.__rendering = false;
+			return;
+		}
 		var cancelled = this.__render(context);
 		if(cancelled) {
 			this.window.onRender.cancel();
 		}
+		rte_Tapa.cuadros++;
 		this.__rendering = false;
 	}
 	,__onLimeRenderContextLost: function() {
@@ -283563,6 +283786,79 @@ openfl_display__$internal_AbstractNoise.prototype = {
 	}
 	,__class__: openfl_display__$internal_AbstractNoise
 };
+var openfl_display__$internal_BrilloEanda = function() { };
+$hxClasses["openfl.display._internal.BrilloEanda"] = openfl_display__$internal_BrilloEanda;
+openfl_display__$internal_BrilloEanda.__name__ = "openfl.display._internal.BrilloEanda";
+openfl_display__$internal_BrilloEanda.aplicar = function(f,dest,src) {
+	var color;
+	var alfa;
+	var fuerza;
+	var bx;
+	var by;
+	var calidad;
+	var dentro;
+	var hueco;
+	var oculto = false;
+	var dx = 0.;
+	var dy = 0.;
+	if(((f) instanceof openfl_filters_GlowFilter)) {
+		var g = f;
+		color = g.__color;
+		alfa = g.__alpha;
+		fuerza = g.__strength;
+		bx = g.__blurX;
+		by = g.__blurY;
+		calidad = g.__quality;
+		dentro = g.__inner;
+		hueco = g.__knockout;
+	} else if(((f) instanceof openfl_filters_DropShadowFilter)) {
+		var g = f;
+		color = g.__color;
+		alfa = g.__alpha;
+		fuerza = g.__strength;
+		bx = g.__blurX;
+		by = g.__blurY;
+		calidad = g.__quality;
+		dentro = g.__inner;
+		hueco = g.__knockout;
+		oculto = g.__hideObject;
+		dx = g.__offsetX;
+		dy = g.__offsetY;
+	} else {
+		return false;
+	}
+	var de = src;
+	lime__$internal_graphics_ImageCanvasUtil.convertToData(src.image);
+	src.image.set_premultiplied(false);
+	if(dentro) {
+		de = new openfl_display_BitmapData(src.width,src.height,true,0);
+		lime__$internal_graphics_ImageCanvasUtil.convertToData(de.image);
+		for (var i = 3, a = de.image.get_data(), b = src.image.get_data(), n = a.length; i < n; i += 4) a[i] = 255 - b[i];
+		de.image.dirty = true;
+		de.image.version++;
+	}
+	dest.fillRect(dest.rect,dentro ? -16777216 : 0);
+	lime__$internal_graphics_ImageDataUtil.gaussianBlur(dest.image,de.image,src.rect.__toLimeRectangle(),new lime_math_Vector2(dx,dy),bx,by,calidad,1);
+	lime__$internal_graphics_ImageCanvasUtil.convertToData(dest.image);
+	dest.image.set_premultiplied(false);
+	(function(d, s, r, g, b, al, fu, dentro, hueco, oculto) {
+			for (var i = 0, n = Math.min(d.length, s.length); i < n; i += 4) {
+				var q = d[i + 3] * fu, k = (q > 255 ? 1 : q / 255) * al, a = s[i + 3] / 255;
+				if (dentro) {
+					if (hueco) { d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255 * a * k; }
+					else { d[i] = s[i] * (1 - k) + r * k; d[i + 1] = s[i + 1] * (1 - k) + g * k; d[i + 2] = s[i + 2] * (1 - k) + b * k; d[i + 3] = s[i + 3]; }
+				} else if (oculto || hueco) { d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255 * (hueco ? k * (1 - a) : k); }
+				else {
+					var v = k * (1 - a), t = a + v;
+					if (t > 0) { d[i] = (s[i] * a + r * v) / t; d[i + 1] = (s[i + 1] * a + g * v) / t; d[i + 2] = (s[i + 2] * a + b * v) / t; }
+					d[i + 3] = 255 * t;
+				}
+			}
+		})(dest.image.get_data(), src.image.get_data(), (color >> 16 & 255), (color >> 8 & 255), (color & 255), alfa, fuerza, dentro, hueco, oculto);
+	dest.image.dirty = true;
+	dest.image.version++;
+	return true;
+};
 var openfl_display__$internal_CairoBitmap = function() { };
 $hxClasses["openfl.display._internal.CairoBitmap"] = openfl_display__$internal_CairoBitmap;
 openfl_display__$internal_CairoBitmap.__name__ = "openfl.display._internal.CairoBitmap";
@@ -284057,6 +284353,64 @@ openfl_display__$internal_CalcoEanda.prototype = {
 var openfl_display__$internal_CanvasBitmap = function() { };
 $hxClasses["openfl.display._internal.CanvasBitmap"] = openfl_display__$internal_CanvasBitmap;
 openfl_display__$internal_CanvasBitmap.__name__ = "openfl.display._internal.CanvasBitmap";
+openfl_display__$internal_CanvasBitmap.tenir = function(b,c) {
+	var imagen = b.image;
+	lime__$internal_graphics_ImageCanvasUtil.convertToCanvas(imagen);
+	var src = imagen.get_src();
+	var t = openfl_display__$internal_CanvasBitmap.tenidas.get(src);
+	if(t == null || t.v != imagen.version) {
+		t = { v : imagen.version, m : new Map()};
+		openfl_display__$internal_CanvasBitmap.tenidas.set(src,t);
+	}
+	var clave = c.redMultiplier + "," + c.greenMultiplier + "," + c.blueMultiplier + "," + c.redOffset + "," + c.greenOffset + "," + c.blueOffset + "," + c.alphaOffset;
+	var r = t.m.get(clave);
+	if(r != null) {
+		return r;
+	}
+	if(t.m.size > 5) {
+		t.m.clear();
+	}
+	r = window.document.createElement("canvas");
+	r.width = imagen.width;
+	r.height = imagen.height;
+	var g = r.getContext("2d",null);
+	g.drawImage(src,0,0,imagen.width,imagen.height);
+	var d = g.getImageData(0,0,r.width,r.height);
+	(function(p, a, b, c, x, y, z, w) { for (var i = 0, n = p.length; i < n; i += 4) if (p[i + 3] > 0) { p[i] = (p[i] * a + x) | 0; p[i + 1] = (p[i + 1] * b + y) | 0; p[i + 2] = (p[i + 2] * c + z) | 0; if (w) p[i + 3] = (p[i + 3] + w) | 0; } })(d.data, c.redMultiplier, c.greenMultiplier, c.blueMultiplier, c.redOffset, c.greenOffset, c.blueOffset, c.alphaOffset);
+	g.putImageData(d,0,0);
+	t.m.set(clave,r);
+	return r;
+};
+openfl_display__$internal_CanvasBitmap.fuente = function(b,c) {
+	if(!c.__isDefault(true)) {
+		return openfl_display__$internal_CanvasBitmap.tenir(b,c);
+	}
+	lime__$internal_graphics_ImageCanvasUtil.convertToCanvas(b.image);
+	return b.image.get_src();
+};
+openfl_display__$internal_CanvasBitmap.conTono = function(bitmap,renderer) {
+	var b = bitmap.__bitmapData;
+	if(bitmap.__filters != null || bitmap.get_cacheAsBitmap() || bitmap.opaqueBackground != null || bitmap.__isCacheBitmapRender || b == null || !b.__isValid || !b.readable || b.image == null) {
+		return false;
+	}
+	var c = openfl_geom_ColorTransform.__pool.get();
+	c.__copyFrom(bitmap.__worldColorTransform);
+	if(renderer.__worldColorTransform != null) {
+		c.__combine(renderer.__worldColorTransform);
+	}
+	var hace = !c.__isDefault(true);
+	if(hace) {
+		bitmap.__cacheBitmap = null;
+		bitmap.__cacheBitmapData = null;
+		if(bitmap.__renderable && renderer.__getAlpha(bitmap.__worldAlpha) > 0) {
+			openfl_display__$internal_CanvasBitmap.tono = openfl_display__$internal_CanvasBitmap.tenir(b,c);
+			openfl_display__$internal_CanvasBitmap.render(bitmap,renderer);
+			openfl_display__$internal_CanvasBitmap.tono = null;
+		}
+	}
+	openfl_geom_ColorTransform.__pool.release(c);
+	return hace;
+};
 openfl_display__$internal_CanvasBitmap.render = function(bitmap,renderer) {
 	if(!bitmap.__renderable) {
 		return;
@@ -284074,9 +284428,9 @@ openfl_display__$internal_CanvasBitmap.render = function(bitmap,renderer) {
 			context.imageSmoothingEnabled = false;
 		}
 		if(scrollRect == null) {
-			context.drawImage(bitmap.__bitmapData.image.get_src(),0,0,bitmap.__bitmapData.image.width,bitmap.__bitmapData.image.height);
+			context.drawImage(openfl_display__$internal_CanvasBitmap.tono != null ? openfl_display__$internal_CanvasBitmap.tono : bitmap.__bitmapData.image.get_src(),0,0,bitmap.__bitmapData.image.width,bitmap.__bitmapData.image.height);
 		} else {
-			context.drawImage(bitmap.__bitmapData.image.get_src(),scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height,scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height);
+			context.drawImage(openfl_display__$internal_CanvasBitmap.tono != null ? openfl_display__$internal_CanvasBitmap.tono : bitmap.__bitmapData.image.get_src(),scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height,scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height);
 		}
 		if(!renderer.__allowSmoothing || !bitmap.smoothing) {
 			context.imageSmoothingEnabled = true;
@@ -284085,36 +284439,17 @@ openfl_display__$internal_CanvasBitmap.render = function(bitmap,renderer) {
 	}
 };
 openfl_display__$internal_CanvasBitmap.renderDrawable = function(bitmap,renderer) {
+	if(openfl_display__$internal_CanvasBitmap.conTono(bitmap,renderer)) {
+		bitmap.__imageVersion = bitmap.__bitmapData.image.version;
+		renderer.__renderEvent(bitmap);
+		return;
+	}
 	renderer.__updateCacheBitmap(bitmap,false);
 	if(bitmap.__bitmapData != null && bitmap.__bitmapData.image != null) {
 		bitmap.__imageVersion = bitmap.__bitmapData.image.version;
 	}
 	if(bitmap.__cacheBitmap != null && !bitmap.__isCacheBitmapRender) {
-		var bitmap1 = bitmap.__cacheBitmap;
-		if(bitmap1.__renderable) {
-			var alpha = renderer.__getAlpha(bitmap1.__worldAlpha);
-			if(alpha > 0 && bitmap1.__bitmapData != null && bitmap1.__bitmapData.__isValid && bitmap1.__bitmapData.readable) {
-				var context = renderer.context;
-				renderer.__setBlendMode(bitmap1.__worldBlendMode);
-				renderer.__pushMaskObject(bitmap1,false);
-				lime__$internal_graphics_ImageCanvasUtil.convertToCanvas(bitmap1.__bitmapData.image);
-				context.globalAlpha = alpha;
-				var scrollRect = bitmap1.__scrollRect;
-				renderer.setTransform(bitmap1.__renderTransform,context);
-				if(!renderer.__allowSmoothing || !bitmap1.smoothing) {
-					context.imageSmoothingEnabled = false;
-				}
-				if(scrollRect == null) {
-					context.drawImage(bitmap1.__bitmapData.image.get_src(),0,0,bitmap1.__bitmapData.image.width,bitmap1.__bitmapData.image.height);
-				} else {
-					context.drawImage(bitmap1.__bitmapData.image.get_src(),scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height,scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height);
-				}
-				if(!renderer.__allowSmoothing || !bitmap1.smoothing) {
-					context.imageSmoothingEnabled = true;
-				}
-				renderer.__popMaskObject(bitmap1,false);
-			}
-		}
+		openfl_display__$internal_CanvasBitmap.render(bitmap.__cacheBitmap,renderer);
 	} else {
 		if(!(bitmap.opaqueBackground == null && bitmap.__graphics == null)) {
 			if(bitmap.__renderable) {
@@ -284164,30 +284499,7 @@ openfl_display__$internal_CanvasBitmap.renderDrawable = function(bitmap,renderer
 				}
 			}
 		}
-		if(bitmap.__renderable) {
-			var alpha = renderer.__getAlpha(bitmap.__worldAlpha);
-			if(alpha > 0 && bitmap.__bitmapData != null && bitmap.__bitmapData.__isValid && bitmap.__bitmapData.readable) {
-				var context = renderer.context;
-				renderer.__setBlendMode(bitmap.__worldBlendMode);
-				renderer.__pushMaskObject(bitmap,false);
-				lime__$internal_graphics_ImageCanvasUtil.convertToCanvas(bitmap.__bitmapData.image);
-				context.globalAlpha = alpha;
-				var scrollRect = bitmap.__scrollRect;
-				renderer.setTransform(bitmap.__renderTransform,context);
-				if(!renderer.__allowSmoothing || !bitmap.smoothing) {
-					context.imageSmoothingEnabled = false;
-				}
-				if(scrollRect == null) {
-					context.drawImage(bitmap.__bitmapData.image.get_src(),0,0,bitmap.__bitmapData.image.width,bitmap.__bitmapData.image.height);
-				} else {
-					context.drawImage(bitmap.__bitmapData.image.get_src(),scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height,scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height);
-				}
-				if(!renderer.__allowSmoothing || !bitmap.smoothing) {
-					context.imageSmoothingEnabled = true;
-				}
-				renderer.__popMaskObject(bitmap,false);
-			}
-		}
+		openfl_display__$internal_CanvasBitmap.render(bitmap,renderer);
 	}
 	renderer.__renderEvent(bitmap);
 };
@@ -284270,34 +284582,15 @@ openfl_display__$internal_CanvasDisplayObject.render = function(displayObject,re
 	}
 };
 openfl_display__$internal_CanvasDisplayObject.renderDrawable = function(displayObject,renderer) {
+	if(displayObject.__graphics != null && displayObject.__graphics.__relleno != null && displayObject.__filters == null && !displayObject.__isCacheBitmapRender) {
+		openfl_display__$internal_CanvasShape.repetido(displayObject,renderer);
+		renderer.__renderEvent(displayObject);
+		return;
+	}
 	if(displayObject.get_mask() == null || displayObject.get_mask().get_width() > 0 && displayObject.get_mask().get_height() > 0) {
 		renderer.__updateCacheBitmap(displayObject,false);
 		if(displayObject.__cacheBitmap != null && !displayObject.__isCacheBitmapRender) {
-			var bitmap = displayObject.__cacheBitmap;
-			if(bitmap.__renderable) {
-				var alpha = renderer.__getAlpha(bitmap.__worldAlpha);
-				if(alpha > 0 && bitmap.__bitmapData != null && bitmap.__bitmapData.__isValid && bitmap.__bitmapData.readable) {
-					var context = renderer.context;
-					renderer.__setBlendMode(bitmap.__worldBlendMode);
-					renderer.__pushMaskObject(bitmap,false);
-					lime__$internal_graphics_ImageCanvasUtil.convertToCanvas(bitmap.__bitmapData.image);
-					context.globalAlpha = alpha;
-					var scrollRect = bitmap.__scrollRect;
-					renderer.setTransform(bitmap.__renderTransform,context);
-					if(!renderer.__allowSmoothing || !bitmap.smoothing) {
-						context.imageSmoothingEnabled = false;
-					}
-					if(scrollRect == null) {
-						context.drawImage(bitmap.__bitmapData.image.get_src(),0,0,bitmap.__bitmapData.image.width,bitmap.__bitmapData.image.height);
-					} else {
-						context.drawImage(bitmap.__bitmapData.image.get_src(),scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height,scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height);
-					}
-					if(!renderer.__allowSmoothing || !bitmap.smoothing) {
-						context.imageSmoothingEnabled = true;
-					}
-					renderer.__popMaskObject(bitmap,false);
-				}
-			}
+			openfl_display__$internal_CanvasBitmap.render(displayObject.__cacheBitmap,renderer);
 		} else if(!(displayObject.opaqueBackground == null && displayObject.__graphics == null)) {
 			if(displayObject.__renderable) {
 				var alpha = renderer.__getAlpha(displayObject.__worldAlpha);
@@ -293470,6 +293763,38 @@ openfl_display__$internal__$CanvasGraphics_Scale9GridBounds.prototype = {
 var openfl_display__$internal_CanvasShape = function() { };
 $hxClasses["openfl.display._internal.CanvasShape"] = openfl_display__$internal_CanvasShape;
 openfl_display__$internal_CanvasShape.__name__ = "openfl.display._internal.CanvasShape";
+openfl_display__$internal_CanvasShape.repetido = function(shape,renderer) {
+	if(!shape.__renderable) {
+		return;
+	}
+	var alpha = renderer.__getAlpha(shape.__worldAlpha);
+	if(alpha <= 0) {
+		return;
+	}
+	var r = shape.__graphics.__relleno;
+	var context = renderer.context;
+	var c = openfl_geom_ColorTransform.__pool.get();
+	c.__copyFrom(shape.__worldColorTransform);
+	if(renderer.__worldColorTransform != null) {
+		c.__combine(renderer.__worldColorTransform);
+	}
+	renderer.__setBlendMode(shape.__worldBlendMode);
+	renderer.__pushMaskObject(shape);
+	context.globalAlpha = alpha;
+	renderer.setTransform(shape.__renderTransform,context);
+	if(r.imagen == null) {
+		context.fillStyle = "rgb(" + (Math.max(0,Math.min(255,(r.color >> 16 & 255) * c.redMultiplier + c.redOffset)) | 0) + "," + (Math.max(0,Math.min(255,(r.color >> 8 & 255) * c.greenMultiplier + c.greenOffset)) | 0) + "," + (Math.max(0,Math.min(255,(r.color & 255) * c.blueMultiplier + c.blueOffset)) | 0) + ")";
+	} else {
+		var p = context.createPattern(openfl_display__$internal_CanvasBitmap.fuente(r.imagen,c),"repeat");
+		p.setTransform(new DOMMatrix(r.m));
+		context.fillStyle = p;
+		context.imageSmoothingEnabled = r.suave;
+	}
+	context.fillRect(r.x,r.y,r.w,r.h);
+	context.imageSmoothingEnabled = true;
+	renderer.__popMaskObject(shape);
+	openfl_geom_ColorTransform.__pool.release(c);
+};
 openfl_display__$internal_CanvasShape.render = function(shape,renderer) {
 	if(!shape.__renderable) {
 		return;
@@ -293812,31 +294137,7 @@ openfl_display__$internal_CanvasTextField.renderDrawable = function(textField,re
 	if(textField.get_mask() == null || textField.get_mask().get_width() > 0 && textField.get_mask().get_height() > 0) {
 		renderer.__updateCacheBitmap(textField,textField.__dirty);
 		if(textField.__cacheBitmap != null && !textField.__isCacheBitmapRender) {
-			var bitmap = textField.__cacheBitmap;
-			if(bitmap.__renderable) {
-				var alpha = renderer.__getAlpha(bitmap.__worldAlpha);
-				if(alpha > 0 && bitmap.__bitmapData != null && bitmap.__bitmapData.__isValid && bitmap.__bitmapData.readable) {
-					var context = renderer.context;
-					renderer.__setBlendMode(bitmap.__worldBlendMode);
-					renderer.__pushMaskObject(bitmap,false);
-					lime__$internal_graphics_ImageCanvasUtil.convertToCanvas(bitmap.__bitmapData.image);
-					context.globalAlpha = alpha;
-					var scrollRect = bitmap.__scrollRect;
-					renderer.setTransform(bitmap.__renderTransform,context);
-					if(!renderer.__allowSmoothing || !bitmap.smoothing) {
-						context.imageSmoothingEnabled = false;
-					}
-					if(scrollRect == null) {
-						context.drawImage(bitmap.__bitmapData.image.get_src(),0,0,bitmap.__bitmapData.image.width,bitmap.__bitmapData.image.height);
-					} else {
-						context.drawImage(bitmap.__bitmapData.image.get_src(),scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height,scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height);
-					}
-					if(!renderer.__allowSmoothing || !bitmap.smoothing) {
-						context.imageSmoothingEnabled = true;
-					}
-					renderer.__popMaskObject(bitmap,false);
-				}
-			}
+			openfl_display__$internal_CanvasBitmap.render(textField.__cacheBitmap,renderer);
 		} else {
 			var transform = textField.__worldTransform;
 			var textEngine = textField.__textEngine;
@@ -294281,31 +294582,7 @@ openfl_display__$internal_CanvasTilemap.renderTileContainer = function(group,ren
 openfl_display__$internal_CanvasTilemap.renderDrawable = function(tilemap,renderer) {
 	renderer.__updateCacheBitmap(tilemap,false);
 	if(tilemap.__cacheBitmap != null && !tilemap.__isCacheBitmapRender) {
-		var bitmap = tilemap.__cacheBitmap;
-		if(bitmap.__renderable) {
-			var alpha = renderer.__getAlpha(bitmap.__worldAlpha);
-			if(alpha > 0 && bitmap.__bitmapData != null && bitmap.__bitmapData.__isValid && bitmap.__bitmapData.readable) {
-				var context = renderer.context;
-				renderer.__setBlendMode(bitmap.__worldBlendMode);
-				renderer.__pushMaskObject(bitmap,false);
-				lime__$internal_graphics_ImageCanvasUtil.convertToCanvas(bitmap.__bitmapData.image);
-				context.globalAlpha = alpha;
-				var scrollRect = bitmap.__scrollRect;
-				renderer.setTransform(bitmap.__renderTransform,context);
-				if(!renderer.__allowSmoothing || !bitmap.smoothing) {
-					context.imageSmoothingEnabled = false;
-				}
-				if(scrollRect == null) {
-					context.drawImage(bitmap.__bitmapData.image.get_src(),0,0,bitmap.__bitmapData.image.width,bitmap.__bitmapData.image.height);
-				} else {
-					context.drawImage(bitmap.__bitmapData.image.get_src(),scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height,scrollRect.x,scrollRect.y,scrollRect.width,scrollRect.height);
-				}
-				if(!renderer.__allowSmoothing || !bitmap.smoothing) {
-					context.imageSmoothingEnabled = true;
-				}
-				renderer.__popMaskObject(bitmap,false);
-			}
-		}
+		openfl_display__$internal_CanvasBitmap.render(tilemap.__cacheBitmap,renderer);
 	} else {
 		if(!(tilemap.opaqueBackground == null && tilemap.__graphics == null)) {
 			if(tilemap.__renderable) {
@@ -329409,6 +329686,10 @@ resources_PostLoadManager.prototype = {
 		return rte_RteXml.child(rte_RteXml.child(this.m_data,"default"),"load");
 	}
 	,start: function() {
+		if(rte_Tapa.puesta) {
+			rte_graficos_Graficos.alDestapar($bind(this,this.start));
+			return;
+		}
 		this.m_xmlList = this.getList();
 		this.m_index = 0;
 		this.onLoadNext(null);
@@ -331320,6 +331601,9 @@ rte_Tamano.resumen = function() {
 	}
 	return r;
 };
+var rte_Tapa = function() { };
+$hxClasses["rte.Tapa"] = rte_Tapa;
+rte_Tapa.__name__ = "rte.Tapa";
 var rte_Toques = function() { };
 $hxClasses["rte.Toques"] = rte_Toques;
 rte_Toques.__name__ = "rte.Toques";
@@ -332415,6 +332699,12 @@ rte_graficos_Biblioteca.prototype = {
 			g.__formaN = n;
 			if(Reflect.field(this.simbolos,id == null ? "null" : "" + id).gpu == 1) {
 				g.__repite = true;
+				var c = Reflect.field(this.simbolos,id == null ? "null" : "" + id).c;
+				var k = c.indexOf("R");
+				var i = c[0] == "b";
+				if(k == (i ? 5 : 3)) {
+					g.__relleno = { imagen : i ? this.imagen(c[1]) : null, color : i ? 0 : c[1], m : i ? c[2] : null, suave : i && c[4] == 1, x : c[k + 1], y : c[k + 2], w : c[k + 3], h : c[k + 4]};
+				}
 			}
 		}
 		return r;
@@ -332584,7 +332874,7 @@ rte_graficos_Fondos.get_activo = function() {
 		var c = escenario == null || escenario.window == null ? null : escenario.window.context;
 		if(c == null) {
 			rte_graficos_Fondos.listo = null;
-		} else if(c.webgl2 != null) {
+		} else if(c.webgl2 != null || c.canvas2D != null) {
 			rte_graficos_Fondos.listo = true;
 		}
 	}
@@ -332966,14 +333256,46 @@ rte_graficos_Graficos.iniciar = function(listo) {
 	openfl_display_Loader.registerLoader(new rte_graficos_Graficos());
 	rte_graficos_Graficos.cargar("recursos/" + "ZGame.swf",function(b) {
 		rte_graficos_Graficos.base = b;
-		rte_graficos_Graficos.sonidos(["ui/Sounds_UI","game/GameSounds_0","game/BattleSounds","ui/Sounds_UI_GPVP"]);
+		rte_graficos_Graficos.alDestapar(function() {
+			rte_graficos_Graficos.sonidos(["ui/Sounds_UI","game/GameSounds_0","game/BattleSounds","ui/Sounds_UI_GPVP"]);
+		});
 		rte_graficos_Graficos.fuentes(function() {
-			rte_graficos_Graficos.calentar(listo);
+			rte_graficos_Graficos.calentar(function() {
+				rte_graficos_Graficos.tapar();
+				listo();
+			});
 		});
 	},function(e) {
-		haxe_Log.trace("No se cargaron los graficos principales: " + e,{ fileName : "apoyo_haxe/rte/graficos/Graficos.hx", lineNumber : 35, className : "rte.graficos.Graficos", methodName : "iniciar"});
+		haxe_Log.trace("No se cargaron los graficos principales: " + e,{ fileName : "apoyo_haxe/rte/graficos/Graficos.hx", lineNumber : 39, className : "rte.graficos.Graficos", methodName : "iniciar"});
 		rte_graficos_Graficos.avisarFallo();
 	});
+};
+rte_graficos_Graficos.tapar = function() {
+	var w = window;
+	w.EANDA_DESTAPAR = rte_graficos_Graficos.destapar;
+	w.EANDA_CUADROS = function() {
+		return rte_Tapa.cuadros;
+	};
+	rte_Tapa.puesta = window.document.getElementById("acceso") != null;
+	if(!rte_Tapa.puesta) {
+		rte_graficos_Graficos.destapar();
+	}
+};
+rte_graficos_Graficos.destapar = function() {
+	rte_Tapa.puesta = false;
+	var l = rte_graficos_Graficos.pendientesDeVer;
+	rte_graficos_Graficos.pendientesDeVer = [];
+	haxe_Timer.delay(function() {
+		var _g = 0;
+		while(_g < l.length) {
+			var f = l[_g];
+			++_g;
+			f();
+		}
+	},1500);
+};
+rte_graficos_Graficos.alDestapar = function(f) {
+	rte_graficos_Graficos.pendientesDeVer.push(f);
 };
 rte_graficos_Graficos.fuentes = function(listo) {
 	var carpeta = "recursos/" + "fuentes/";
@@ -333070,7 +333392,7 @@ rte_graficos_Graficos.decodificar = function(todo,desde,largo,urgente,bien,mal) 
 	haxe_Timer.delay(rte_graficos_Graficos.seguir,0);
 };
 rte_graficos_Graficos.seguir = function() {
-	var limite = window.document.getElementById("acceso") != null ? 40 : 5;
+	var limite = rte_Tapa.puesta ? 40 : 5;
 	var inicio = window.performance.now();
 	while(rte_graficos_Graficos.urgentes.length + rte_graficos_Graficos.cola.length > 0 && window.performance.now() - inicio < limite) ((rte_graficos_Graficos.urgentes.length > 0 ? rte_graficos_Graficos.urgentes : rte_graficos_Graficos.cola).shift())();
 	if(rte_graficos_Graficos.urgentes.length + rte_graficos_Graficos.cola.length > 0) {
@@ -333082,18 +333404,35 @@ rte_graficos_Graficos.seguir = function() {
 rte_graficos_Graficos.pendientes = function(n) {
 	var w = window;
 	w.EANDA_PENDIENTES = (w.EANDA_PENDIENTES == null ? 0 : w.EANDA_PENDIENTES) + n;
+	if(w.EANDA_PENDIENTES == 0 && w.EANDA_LIBRE != null) {
+		w.EANDA_LIBRE();
+	}
+};
+rte_graficos_Graficos.letras = function(v) {
+	var s = "";
+	var i = 0;
+	while(i < v.length) {
+		s += Std.string(String.fromCharCode.apply(null, v.subarray(i,i + 8192)));
+		i += 8192;
+	}
+	return window.btoa(s);
 };
 rte_graficos_Graficos.decodificarYa = function(todo,desde,largo,bien,mal) {
 	var datos = new Uint8Array(todo.b.bufferValue,desde,largo);
-	var url = URL.createObjectURL(new Blob([datos],{ type : "image/webp"}));
+	var escrita = rte_Tapa.puesta || window.document.getElementById("acceso") != null;
+	var url = escrita ? "data:image/webp;base64," + rte_graficos_Graficos.letras(datos) : URL.createObjectURL(new Blob([datos],{ type : "image/webp"}));
 	var d = new Image();
 	d.onload = function(_) {
-		URL.revokeObjectURL(url);
+		if(!escrita) {
+			URL.revokeObjectURL(url);
+		}
 		d.onload = d.onerror = null;
 		bien(openfl_display_BitmapData.fromImage(lime_graphics_Image.fromImageElement(d)));
 	};
 	d.onerror = function(_) {
-		URL.revokeObjectURL(url);
+		if(!escrita) {
+			URL.revokeObjectURL(url);
+		}
 		mal();
 	};
 	d.src = url;
@@ -333112,55 +333451,74 @@ rte_graficos_Graficos.cargar = function(url,listo,error) {
 		rte_graficos_Graficos.pendientes(-1);
 		error(e);
 	};
-	rte_graficos_Graficos.pedir(url + ".json",false,function(texto) {
-		rte_graficos_Graficos.pedir(url + ".img",true,function(b) {
-			var datos = JSON.parse(texto);
-			rte_graficos_Fondos.ampliar(url,datos);
-			var lib = new rte_graficos_Biblioteca(datos);
-			lib.principal = url.indexOf("ZGame.swf") >= 0;
-			var todo = b;
-			var faltan = 1;
-			var fallo = false;
-			var uno = function() {
-				faltan -= 1;
-				if(faltan == 0 && !fallo) {
-					rte_Nitido.preparar(url,function() {
-						rte_graficos_Graficos.listas.h[url] = lib;
-						bien(lib);
-					});
-				}
-			};
-			var _g = 0;
-			var _g1 = lib.ids();
-			while(_g < _g1.length) {
-				var k = [_g1[_g]];
-				++_g;
-				var id = [Std.parseInt(k[0])];
-				var s = Reflect.field(lib.simbolos,id[0] == null ? "null" : "" + id[0]);
-				if(s.t == "a") {
-					lib.ponSonido(id[0],rte_Voces.elegir(s.k,todo.sub(s.o,s.l)));
-				}
-				if(s.t != "i") {
-					continue;
-				}
-				faltan += 1;
-				rte_graficos_Graficos.decodificar(todo,s.o,s.l,url.indexOf("/displays/") >= 0,(function(id) {
-					return function(d) {
-						lib.ponImagen(id[0],d);
-						uno();
-					};
-				})(id),(function(k) {
-					return function() {
-						if(!fallo) {
-							fallo = true;
-							mal("imagen " + k[0] + " de " + url);
-						}
-					};
-				})(k));
+	var texto = null;
+	var b = null;
+	var roto = false;
+	var falla = function(e) {
+		if(roto) {
+			return;
+		}
+		roto = true;
+		mal(e);
+	};
+	var juntos = function() {
+		if(texto == null || b == null || roto) {
+			return;
+		}
+		var datos = JSON.parse(texto);
+		rte_graficos_Fondos.ampliar(url,datos);
+		var lib = new rte_graficos_Biblioteca(datos);
+		lib.principal = url.indexOf("ZGame.swf") >= 0;
+		var todo = b;
+		var faltan = 1;
+		var fallo = false;
+		var uno = function() {
+			faltan -= 1;
+			if(faltan == 0 && !fallo) {
+				rte_Nitido.preparar(url,function() {
+					rte_graficos_Graficos.listas.h[url] = lib;
+					bien(lib);
+				});
 			}
-			uno();
-		},mal);
-	},mal);
+		};
+		var _g = 0;
+		var _g1 = lib.ids();
+		while(_g < _g1.length) {
+			var k = [_g1[_g]];
+			++_g;
+			var id = [Std.parseInt(k[0])];
+			var s = Reflect.field(lib.simbolos,id[0] == null ? "null" : "" + id[0]);
+			if(s.t == "a") {
+				lib.ponSonido(id[0],rte_Voces.elegir(s.k,todo.sub(s.o,s.l)));
+			}
+			if(s.t != "i") {
+				continue;
+			}
+			faltan += 1;
+			rte_graficos_Graficos.decodificar(todo,s.o,s.l,url.indexOf("/displays/") >= 0,(function(id) {
+				return function(d) {
+					lib.ponImagen(id[0],d);
+					uno();
+				};
+			})(id),(function(k) {
+				return function() {
+					if(!fallo) {
+						fallo = true;
+						mal("imagen " + k[0] + " de " + url);
+					}
+				};
+			})(k));
+		}
+		uno();
+	};
+	rte_graficos_Graficos.pedir(url + ".json",false,function(x) {
+		texto = x;
+		juntos();
+	},falla);
+	rte_graficos_Graficos.pedir(url + ".img",true,function(x) {
+		b = x;
+		juntos();
+	},falla);
 };
 rte_graficos_Graficos.prototype = {
 	load: function(request,context,contentLoaderInfo) {
@@ -334605,11 +334963,42 @@ rte_reglas_P.ahora = function() {
 var rte_reglas_Partida = function() { };
 $hxClasses["rte.reglas.Partida"] = rte_reglas_Partida;
 rte_reglas_Partida.__name__ = "rte.reglas.Partida";
-rte_reglas_Partida.iniciar = function(nueva,prueba,listo) {
+rte_reglas_Partida.preparar = function(prueba,listo) {
 	var nombres = ["ajustes","misiones","isla","aliados"];
 	if(prueba) {
-		rte_reglas_Partida.LLAVE = "empires_prueba_1";
 		nombres.push("isla_prueba");
+	}
+	var datos = [];
+	var faltan = nombres.length + 1;
+	var sigue = function() {
+		if((faltan -= 1) > 0) {
+			return;
+		}
+		rte_reglas_RteBase.cargar(datos[0],datos[1],datos[2],datos[3]);
+		if(prueba) {
+			rte_reglas_Reglas.session = datos[4];
+		}
+		listo();
+	};
+	var _g = 0;
+	var _g1 = nombres.length;
+	while(_g < _g1) {
+		var i = [_g++];
+		rte_reglas_Partida.leer("datos/reglas/" + nombres[i[0]] + ".json",false,(function(i) {
+			return function(x) {
+				datos[i[0]] = JSON.parse(x);
+				sigue();
+			};
+		})(i));
+	}
+	rte_reglas_Partida.leer("datos/arbol.json",true,function(x) {
+		rte_Arbol.cargar(x.b.bufferValue);
+		sigue();
+	});
+};
+rte_reglas_Partida.iniciar = function(nueva,prueba) {
+	if(prueba) {
+		rte_reglas_Partida.LLAVE = "empires_prueba_1";
 	} else {
 		var w = typeof Nube == 'undefined' || !Nube.activa() ? null : Nube;
 		if(w != null) {
@@ -334618,29 +335007,11 @@ rte_reglas_Partida.iniciar = function(nueva,prueba,listo) {
 		}
 	}
 	window.EANDA_GUARDAR = rte_reglas_Partida.yaMismo;
-	var datos = [];
-	var sigue = null;
-	sigue = function() {
-		if(datos.length < nombres.length) {
-			rte_reglas_Partida.leer("datos/reglas/" + nombres[datos.length] + ".json",function(x) {
-				datos.push(x);
-				sigue();
-			});
-			return;
-		}
-		rte_reglas_RteBase.cargar(datos[0],datos[1],datos[2],datos[3]);
-		if(nueva) {
-			rte_reglas_Partida.borrar();
-		}
-		if(prueba) {
-			rte_reglas_Reglas.session = datos[4];
-		}
-		if(!nueva) {
-			rte_reglas_Partida.recuperar();
-		}
-		listo();
-	};
-	sigue();
+	if(nueva) {
+		rte_reglas_Partida.borrar();
+	} else {
+		rte_reglas_Partida.recuperar();
+	}
 };
 rte_reglas_Partida.amigos = function() {
 	var r = [];
@@ -334687,19 +335058,20 @@ rte_reglas_Partida.idsAmigos = function() {
 	}
 	return r;
 };
-rte_reglas_Partida.leer = function(url,bien,intento) {
+rte_reglas_Partida.leer = function(url,binario,bien,intento) {
 	if(intento == null) {
 		intento = 1;
 	}
 	var l = new openfl_net_URLLoader();
+	l.dataFormat = binario ? 0 : 1;
 	l.addEventListener("complete",function(_) {
-		bien(JSON.parse(l.data));
+		bien(l.data);
 	});
 	l.addEventListener("ioError",function(_) {
-		haxe_Log.trace("No se pudo leer " + url,{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 78, className : "rte.reglas.Partida", methodName : "leer"});
+		haxe_Log.trace("No se pudo leer " + url,{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 86, className : "rte.reglas.Partida", methodName : "leer"});
 		if(intento < 4) {
 			haxe_Timer.delay(function() {
-				rte_reglas_Partida.leer(url,bien,intento + 1);
+				rte_reglas_Partida.leer(url,binario,bien,intento + 1);
 			},1000 * intento);
 		} else {
 			rte_graficos_Graficos.avisarFallo();
@@ -334717,7 +335089,7 @@ rte_reglas_Partida.recuperar = function() {
 	} catch( _g ) {
 		haxe_NativeStackTrace.lastError = _g;
 		var e = haxe_Exception.caught(_g).unwrap();
-		haxe_Log.trace("La partida guardada no se pudo leer: " + Std.string(e),{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 91, className : "rte.reglas.Partida", methodName : "recuperar"});
+		haxe_Log.trace("La partida guardada no se pudo leer: " + Std.string(e),{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 99, className : "rte.reglas.Partida", methodName : "recuperar"});
 	}
 };
 rte_reglas_Partida.borrar = function() {
@@ -334747,7 +335119,7 @@ rte_reglas_Partida.yaMismo = function() {
 	} catch( _g ) {
 		haxe_NativeStackTrace.lastError = _g;
 		var e = haxe_Exception.caught(_g).unwrap();
-		haxe_Log.trace("No se pudo guardar la partida: " + Std.string(e),{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 114, className : "rte.reglas.Partida", methodName : "yaMismo"});
+		haxe_Log.trace("No se pudo guardar la partida: " + Std.string(e),{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 122, className : "rte.reglas.Partida", methodName : "yaMismo"});
 	}
 };
 var rte_reglas_Reglas = function() { };
@@ -371250,6 +371622,8 @@ Xml.Comment = 3;
 Xml.DocType = 4;
 Xml.ProcessingInstruction = 5;
 Xml.Document = 6;
+Xml.datos = null;
+Xml.textos = null;
 Xml.NADA = [];
 Xml.SIN = [];
 zlabs_ZGameBase.layerUI = null;
@@ -371432,6 +371806,8 @@ com_greensock_TweenLite.__hecho__shape = false;
 com_greensock_TweenLite._reservedProps = { "ease" : 1, "delay" : 1, "overwrite" : 1, "onComplete" : 1, "onCompleteParams" : 1, "useFrames" : 1, "runBackwards" : 1, "startAt" : 1, "onUpdate" : 1, "onUpdateParams" : 1, "roundProps" : 1, "onStart" : 1, "onStartParams" : 1, "onReverseComplete" : 1, "onReverseCompleteParams" : 1, "onRepeat" : 1, "onRepeatParams" : 1, "proxiedEase" : 1, "easeParams" : 1, "yoyo" : 1, "onCompleteListener" : 1, "onUpdateListener" : 1, "onStartListener" : 1, "onReverseCompleteListener" : 1, "onRepeatListener" : 1, "orientToBezier" : 1, "timeScale" : 1, "immediateRender" : 1, "repeat" : 1, "repeatDelay" : 1, "timeline" : 1, "data" : 1, "paused" : 1};
 com_greensock_plugins_TweenPlugin.VERSION = 1.31;
 com_greensock_plugins_TweenPlugin.API = 1;
+rte_Arbol.MARCA = "ARBOL:";
+rte_Arbol.raices = { };
 haxe_xml_Parser.escapes = (function($this) {
 	var $r;
 	var h = new haxe_ds_StringMap();
@@ -376815,6 +377191,8 @@ openfl_display__$internal_CalcoEanda.grabando = false;
 openfl_display__$internal_CalcoEanda.repetidos = 0;
 openfl_display__$internal_CalcoEanda.MAXIMO = 1800;
 openfl_display__$internal_CanvasBitmap.__meta__ = { obj : { SuppressWarnings : ["checkstyle:FieldDocComment"]}};
+openfl_display__$internal_CanvasBitmap.tenidas = new WeakMap();
+openfl_display__$internal_CanvasBitmap.tono = null;
 openfl_display__$internal_CanvasDisplayObject.__meta__ = { obj : { SuppressWarnings : ["checkstyle:FieldDocComment"]}};
 openfl_display__$internal_DrawCommandBuffer.__meta__ = { obj : { SuppressWarnings : ["checkstyle:FieldDocComment"]}, fields : { o : { SuppressWarnings : ["checkstyle:Dynamic"]}}};
 openfl_display__$internal_DrawCommandBuffer.empty = new openfl_display__$internal_DrawCommandBuffer();
@@ -377706,6 +378084,8 @@ rte_Tamano.guardados = rte_Tamano.leer();
 rte_Tamano.marcos = [];
 rte_Tamano.escucha = false;
 rte_Tamano.casas = new haxe_ds_StringMap();
+rte_Tapa.puesta = false;
+rte_Tapa.cuadros = 0;
 rte_Toques.MINIMO = 0.125;
 rte_Toques.MAXIMO = 1.0;
 rte_Toques.dedo = false;
@@ -377748,6 +378128,7 @@ rte_graficos_Fondos.nuevo = 900000;
 rte_graficos_Graficos.CARPETA = "recursos/";
 rte_graficos_Graficos.MARCA = "GRAFICO:";
 rte_graficos_Graficos.listas = new haxe_ds_StringMap();
+rte_graficos_Graficos.pendientesDeVer = [];
 rte_graficos_Graficos.cola = [];
 rte_graficos_Graficos.urgentes = [];
 rte_graficos_Graficos.trabajando = false;

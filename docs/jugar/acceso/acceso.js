@@ -16,6 +16,7 @@ var Acceso = (function() {
 	// Publicado en internet (el publicador pone ?v=): solo se juega con cuenta. En la app y al probar en este equipo sigue "Jugar sin conexión".
 	var SOLO_CUENTA = !!Descarga.version && !(window.EANDA_APP && window.EANDA_APP.buscar);
 	var leido = false, pedido = false, abierto = false, terminado = false;
+	var adelante = function() {};
 	var idiomas = [], idioma = 'es', graficos = lee('eanda_graficos') || (matchMedia('(pointer: coarse)').matches ? 'fluido' : 'nitido'), campoCorreo, campoClave;
 
 	// ---------- memoria de este equipo ----------
@@ -228,7 +229,11 @@ var Acceso = (function() {
 		if (APP) nodo('div', 'version', raiz).textContent = 'Versión ' + APP.version();
 		var d = nodo('div', 'ajustes', raiz);
 		if (idiomas.length > 1) selector(d, 'Idioma', idiomas, idioma, function(v) { idioma = v; pon('eanda_idioma', v); });
-		if ((window.devicePixelRatio || 1) > 1) selector(d, 'Gráficos', [{ codigo: 'fluido', nombre: 'Fluidos' }, { codigo: 'nitido', nombre: 'Nítidos' }], graficos, function(v) { graficos = v; pon('eanda_graficos', v); });
+		if ((window.devicePixelRatio || 1) > 1) selector(d, 'Gráficos', [{ codigo: 'fluido', nombre: 'Fluidos' }, { codigo: 'nitido', nombre: 'Nítidos' }], graficos, function(v) {
+			graficos = v; pon('eanda_graficos', v);
+			// El juego ya se prepara detras con la medida anterior.
+			if (abierto) { try { sessionStorage.setItem('eanda_correo', correo); } catch (e) {} location.reload(); }
+		});
 	}
 	/** Fluidos: 750 puntos de alto, la medida a la que se dibujo el juego. Pintar mas no agrega detalle al arte y en un telefono cuesta el doble. **/
 	function resolucion() {
@@ -484,14 +489,18 @@ var Acceso = (function() {
 		decir('Preparando tu isla…');
 		await cargarIdioma();
 		window.onGameLoaded = asentar;
-		pedido = 'listo'; arrancar();
+		pedido = 'listo';
+		vigilar();
+		adelante();
 	}
+	/** El juego se prepara desde que se ve la pantalla de inicio y espera aqui a saber quien juega. **/
 	function arrancar() {
-		if (pedido != 'listo' || !leido || abierto) return;
+		if (!leido || abierto) return;
 		abierto = true;
+		window.EANDA_ESPERA = new Promise(function(f) { adelante = f; });
+		if (pedido == 'listo') adelante();
 		resolucion();
 		dibujo();
-		vigilar();
 		lime.embed('juego', 'openfl-content', 0, 0, { parameters: {} });
 	}
 	/** La descarga se corto varias veces: se puede seguir donde iba. **/
@@ -511,7 +520,7 @@ var Acceso = (function() {
 			bueno = !!g && !/swiftshader|llvmpipe|software|basic render/i.test(x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '');
 			if (g && g.getExtension('WEBGL_lose_context')) g.getExtension('WEBGL_lose_context').loseContext();
 		} catch (e) {}
-		if (parametros.get('dibujo') == 'simple') bueno = false;
+		if (parametros.get('dibujo')) bueno = parametros.get('dibujo') != 'simple';
 		window.EANDA_DIBUJO = bueno ? 'tarjeta' : 'simple';
 		if (bueno) {
 			// Tras un rato en segundo plano, iPhone y algunos equipos sueltan los dibujos ya cargados: se vuelve a entrar solo, con la partida guardada.
@@ -535,15 +544,24 @@ var Acceso = (function() {
 	}
 	function otraVez() { if (Nube.activa()) Nube.recargar(); else location.reload(); }
 
-	/** Espera a que lleguen los graficos de la isla y el juego vaya parejo; antes se veia armarse a tirones. **/
+	/** Espera a que esten todos los graficos de la isla y la dibuja una vez detras de esta pantalla: aparece ya completa. **/
 	function asentar() {
-		var inicio = performance.now(), previo = inicio, quieto = inicio;
+		var inicio = performance.now(), quieto = 0, meta = -1, vueltas = 0, libre = false;
+		window.EANDA_LIBRE = function() { if (vueltas > 3) libre = true; };
 		(function mirar() {
 			var t = performance.now();
+			vueltas++;
 			if (window.Howler && (Howler._howls || []).some(function(h) { return h._duration > 20 && h.playing(); })) sonidos.terminar();
-			if (window.EANDA_PENDIENTES > 2 || t - previo > 120) quieto = t;
-			previo = t;
-			if (t - quieto > 500 || t - inicio > 8000) return quitar();
+			// Todavia tapada: se espera a que no falte ningun dibujo. Ya destapada: a que se dibuje dos veces (la primera prepara todo).
+			if (meta < 0) {
+				quieto = window.EANDA_PENDIENTES > 0 ? 0 : quieto + 1;
+				if (libre || (quieto > 3 && vueltas > 6) || t - inicio > 15000) {
+					window.EANDA_LIBRE = null;
+					if (!window.EANDA_DESTAPAR) return quitar();
+					meta = window.EANDA_CUADROS() + 2;
+					window.EANDA_DESTAPAR();
+				}
+			} else if (window.EANDA_CUADROS() >= meta || t - inicio > 30000) return quitar();
 			requestAnimationFrame(mirar);
 		})();
 	}
@@ -560,6 +578,9 @@ var Acceso = (function() {
 		if (g && g.correo) { correo = g.correo; recordar = true; }
 		Nube.iniciar(llamar, function(p) { var a = guardado(); if (a && a.correo == correo.trim()) pon('eanda_acceso', JSON.stringify({ correo: a.correo, pase: p })); });
 		try { volver = JSON.parse(sessionStorage.getItem('eanda_volver') || 'null'); sessionStorage.removeItem('eanda_volver'); } catch (e) {}
+		try { correo = sessionStorage.getItem('eanda_correo') || correo; sessionStorage.removeItem('eanda_correo'); } catch (e) {}
+		// Lo que se escribe aqui no debe llegar al juego que se prepara detras.
+		['keydown', 'keyup', 'keypress'].forEach(function(t) { raiz.addEventListener(t, function(e) { e.stopPropagation(); }); });
 		Descarga.empezar().catch(function() {});
 		var ultimo; window.addEventListener('resize', function() {
 			// Con el teclado del telefono abierto no se vuelve a dibujar: se perderia lo que se escribe.
