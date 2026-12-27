@@ -1854,7 +1854,7 @@ ApplicationMain.main = function() {
 };
 ApplicationMain.create = function(config) {
 	var app = new openfl_display_Application();
-	app.meta.h["build"] = "36";
+	app.meta.h["build"] = "37";
 	app.meta.h["company"] = "EANDA";
 	app.meta.h["file"] = "juego";
 	app.meta.h["name"] = "Empires";
@@ -268283,7 +268283,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 243728;
+	this.version = 240294;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -332971,7 +332971,8 @@ rte_graficos_Graficos.iniciar = function(listo) {
 			rte_graficos_Graficos.calentar(listo);
 		});
 	},function(e) {
-		haxe_Log.trace("No se cargaron los graficos principales: " + e,{ fileName : "apoyo_haxe/rte/graficos/Graficos.hx", lineNumber : 34, className : "rte.graficos.Graficos", methodName : "iniciar"});
+		haxe_Log.trace("No se cargaron los graficos principales: " + e,{ fileName : "apoyo_haxe/rte/graficos/Graficos.hx", lineNumber : 35, className : "rte.graficos.Graficos", methodName : "iniciar"});
+		rte_graficos_Graficos.avisarFallo();
 	});
 };
 rte_graficos_Graficos.fuentes = function(listo) {
@@ -333019,14 +333020,26 @@ rte_graficos_Graficos.pintar = function(o,id) {
 		o.__fromImage(rte_graficos_Graficos.base.copia(id).image);
 	}
 };
-rte_graficos_Graficos.pedir = function(url,binario,bien,mal) {
+rte_graficos_Graficos.avisarFallo = function() {
+	typeof Acceso != 'undefined' && Acceso.fallo('Faltó descargar una parte del juego. Revisa tu conexión y vuelve a intentar.');
+};
+rte_graficos_Graficos.pedir = function(url,binario,bien,mal,intento) {
+	if(intento == null) {
+		intento = 1;
+	}
 	var l = new openfl_net_URLLoader();
 	l.dataFormat = binario ? 0 : 1;
 	l.addEventListener("complete",function(_) {
 		bien(l.data);
 	});
 	l.addEventListener("ioError",function(_) {
-		mal("no se pudo leer " + url);
+		if(intento < 4) {
+			haxe_Timer.delay(function() {
+				rte_graficos_Graficos.pedir(url,binario,bien,mal,intento + 1);
+			},800 * intento);
+		} else {
+			mal("no se pudo leer " + url);
+		}
 	});
 	l.load(new openfl_net_URLRequest(url));
 };
@@ -334598,11 +334611,13 @@ rte_reglas_Partida.iniciar = function(nueva,prueba,listo) {
 		rte_reglas_Partida.LLAVE = "empires_prueba_1";
 		nombres.push("isla_prueba");
 	} else {
-		var cuenta = Reflect.field(window,"EANDA_CUENTA");
-		if(cuenta != null && cuenta.id != null) {
-			rte_reglas_Partida.LLAVE = "empires_cuenta_" + Std.string(cuenta.id);
+		var w = typeof Nube == 'undefined' || !Nube.activa() ? null : Nube;
+		if(w != null) {
+			rte_reglas_Partida.nube = w;
+			nueva = false;
 		}
 	}
+	window.EANDA_GUARDAR = rte_reglas_Partida.yaMismo;
 	var datos = [];
 	var sigue = null;
 	sigue = function() {
@@ -334672,18 +334687,28 @@ rte_reglas_Partida.idsAmigos = function() {
 	}
 	return r;
 };
-rte_reglas_Partida.leer = function(url,bien) {
+rte_reglas_Partida.leer = function(url,bien,intento) {
+	if(intento == null) {
+		intento = 1;
+	}
 	var l = new openfl_net_URLLoader();
 	l.addEventListener("complete",function(_) {
 		bien(JSON.parse(l.data));
 	});
 	l.addEventListener("ioError",function(_) {
-		haxe_Log.trace("No se pudo leer " + url,{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 71, className : "rte.reglas.Partida", methodName : "leer"});
+		haxe_Log.trace("No se pudo leer " + url,{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 78, className : "rte.reglas.Partida", methodName : "leer"});
+		if(intento < 4) {
+			haxe_Timer.delay(function() {
+				rte_reglas_Partida.leer(url,bien,intento + 1);
+			},1000 * intento);
+		} else {
+			rte_graficos_Graficos.avisarFallo();
+		}
 	});
 	l.load(new openfl_net_URLRequest(url));
 };
 rte_reglas_Partida.recuperar = function() {
-	var t = js_Browser.getLocalStorage() == null ? null : js_Browser.getLocalStorage().getItem(rte_reglas_Partida.LLAVE);
+	var t = rte_reglas_Partida.nube != null ? rte_reglas_Partida.nube.partida() : js_Browser.getLocalStorage() == null ? null : js_Browser.getLocalStorage().getItem(rte_reglas_Partida.LLAVE);
 	if(t == null) {
 		return;
 	}
@@ -334692,7 +334717,7 @@ rte_reglas_Partida.recuperar = function() {
 	} catch( _g ) {
 		haxe_NativeStackTrace.lastError = _g;
 		var e = haxe_Exception.caught(_g).unwrap();
-		haxe_Log.trace("La partida guardada no se pudo leer: " + Std.string(e),{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 81, className : "rte.reglas.Partida", methodName : "recuperar"});
+		haxe_Log.trace("La partida guardada no se pudo leer: " + Std.string(e),{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 91, className : "rte.reglas.Partida", methodName : "recuperar"});
 	}
 };
 rte_reglas_Partida.borrar = function() {
@@ -334705,16 +334730,25 @@ rte_reglas_Partida.guardar = function() {
 		return;
 	}
 	rte_reglas_Partida.pendiente = true;
-	haxe_Timer.delay(function() {
-		rte_reglas_Partida.pendiente = false;
-		try {
-			js_Browser.getLocalStorage().setItem(rte_reglas_Partida.LLAVE,JSON.stringify(rte_reglas_Reglas.session));
-		} catch( _g ) {
-			haxe_NativeStackTrace.lastError = _g;
-			var e = haxe_Exception.caught(_g).unwrap();
-			haxe_Log.trace("No se pudo guardar la partida: " + Std.string(e),{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 98, className : "rte.reglas.Partida", methodName : "guardar"});
+	haxe_Timer.delay(rte_reglas_Partida.yaMismo,1000);
+};
+rte_reglas_Partida.yaMismo = function() {
+	if(!rte_reglas_Partida.pendiente) {
+		return;
+	}
+	rte_reglas_Partida.pendiente = false;
+	try {
+		var t = JSON.stringify(rte_reglas_Reglas.session);
+		if(rte_reglas_Partida.nube != null) {
+			rte_reglas_Partida.nube.cambio(t);
+		} else {
+			js_Browser.getLocalStorage().setItem(rte_reglas_Partida.LLAVE,t);
 		}
-	},1000);
+	} catch( _g ) {
+		haxe_NativeStackTrace.lastError = _g;
+		var e = haxe_Exception.caught(_g).unwrap();
+		haxe_Log.trace("No se pudo guardar la partida: " + Std.string(e),{ fileName : "apoyo_haxe/rte/reglas/Partida.hx", lineNumber : 114, className : "rte.reglas.Partida", methodName : "yaMismo"});
+	}
 };
 var rte_reglas_Reglas = function() { };
 $hxClasses["rte.reglas.Reglas"] = rte_reglas_Reglas;
@@ -377720,6 +377754,7 @@ rte_graficos_Graficos.trabajando = false;
 rte_reglas_Partida.LLAVE = "empires_partida_1";
 rte_reglas_Partida.CARPETA = "datos/reglas/";
 rte_reglas_Partida.pendiente = false;
+rte_reglas_Partida.nube = null;
 rte_reglas_Reglas.FLEET_STATUS_CAMPAIGN = null;
 rte_reglas_Reglas.FLEET_STATUS_DEPLOYED = null;
 rte_reglas_Reglas.FLEET_STATUS_FREE = null;

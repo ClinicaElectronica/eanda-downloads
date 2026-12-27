@@ -5,8 +5,13 @@
 <title>Empires</title>
 <meta id="viewport" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Empires">
+<link rel="apple-touch-icon" href="./acceso/icono.png">
+<link rel="manifest" href="./acceso/app.webmanifest">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
-<link rel="stylesheet" href="./acceso/acceso.css?v=35">
+<link rel="stylesheet" href="./acceso/acceso.css?v=36">
 <script>
 	// Parar un sonido que todavia no empezaba es un error en el navegador; en Flash no pasaba nada.
 	(function() {
@@ -25,6 +30,8 @@
 			});
 		};
 	})();
+	// iPhone: sin acercar la pagina con dos dedos ni con dos toques.
+	['gesturestart', 'gesturechange', 'dblclick'].forEach(function(t) { document.addEventListener(t, function(e) { e.preventDefault(); }, { passive: false }); });
 	window.addEventListener('touchmove', function(e) { e.preventDefault(); }, { passive: false });
 	// Al salir de la app o cambiar de pestana se calla todo; al volver sigue donde estaba.
 	document.addEventListener('visibilitychange', function() {
@@ -38,14 +45,15 @@
 	window.addEventListener('contextmenu', function(e) { if (e.target.tagName != 'INPUT') e.preventDefault(); });
 </script>
 <style>
-	html,body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0e1a2f; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+	html,body { touch-action: none; overscroll-behavior: none; margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0e1a2f; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 	#openfl-content { background: #000; width: 100%; height: 100%; }
 </style>
 </head>
 <body>
 <div id="openfl-content"></div>
 <div id="acceso"></div>
-<script src="./acceso/acceso.js?v=35"></script>
-<script src="./juego.js?v=35" async onload="Acceso.juegoLeido()" onerror="Acceso.fallo('No se pudo cargar el juego. Revisa que juego.js exista.')"></script>
+<script src="./acceso/descarga.js?v=36"></script>
+<script src="./acceso/nube.js?v=36"></script>
+<script src="./acceso/acceso.js?v=36"></script>
 </body>
 </html>

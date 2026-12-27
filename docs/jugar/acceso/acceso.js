@@ -13,6 +13,8 @@ var Acceso = (function() {
 	var parametros = new URLSearchParams(location.search);
 	var correo = '', clave = '', recordar = false, aviso = '';
 	var ocupado = false, etiqueta = 'Cargando tu imperio…', forma = null, reenviarDesde = 0;
+	// Publicado en internet (el publicador pone ?v=): solo se juega con cuenta. En la app y al probar en este equipo sigue "Jugar sin conexión".
+	var SOLO_CUENTA = !!Descarga.version && !(window.EANDA_APP && window.EANDA_APP.buscar);
 	var leido = false, pedido = false, abierto = false, terminado = false;
 	var idiomas = [], idioma = 'es', graficos = lee('eanda_graficos') || (matchMedia('(pointer: coarse)').matches ? 'fluido' : 'nitido'), campoCorreo, campoClave;
 
@@ -25,12 +27,15 @@ var Acceso = (function() {
 	// ---------- servidor ----------
 	function correoValido(v) { return v.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v); }
 
-	async function llamar(ruta, verbo, datos, pase) {
+	async function llamar(ruta, verbo, datos, pase, opciones) {
 		var corte = new AbortController(), reloj = setTimeout(function() { corte.abort(); }, 20000), r, cuerpo = null;
 		var cab = { apikey: LLAVE_PUBLICA, 'Content-Type': 'application/json' };
 		if (pase) cab.Authorization = 'Bearer ' + pase;
 		try {
-			r = await fetch(SERVIDOR + ruta, { method: verbo, headers: cab, body: datos == null ? undefined : JSON.stringify(datos), signal: corte.signal, credentials: 'omit' });
+			var texto = datos == null ? undefined : JSON.stringify(datos), pide = { method: verbo, headers: cab, body: texto, signal: corte.signal, credentials: 'omit', cache: 'no-store' };
+			// Al salir de la pagina el navegador solo termina envios de menos de 64 KB.
+			if (opciones && opciones.keepalive && new Blob([texto || '']).size < 60000) pide.keepalive = true;
+			r = await fetch(SERVIDOR + ruta, pide);
 			try { cuerpo = await r.json(); } catch (e) {}
 		} catch (e) {
 			return { ok: false, red: true, estado: 0, mensaje: 'Servidor no accesible. Verifica la conexión.' };
@@ -178,7 +183,7 @@ var Acceso = (function() {
 	function pantallaAcceso() {
 		raiz.textContent = '';
 		var w = raiz.clientWidth, h = raiz.clientHeight, v = vertical(), t, f;
-		imagen(raiz, 'panorama.jpg', 'panorama');
+		imagen(raiz, SOLO_CUENTA ? 'panorama.webp' : 'panorama.jpg', 'panorama');
 		if (!v) ponLogo(w, h);
 		t = nodo('div', 'tabla', raiz);
 		var M = v ? { w: 941, h: 1672, correo: [211, 918, 604, 47], clave: [211, 1005, 604, 49], rec: [150, 1073, 410, 58], entrar: [123, 1137, 696, 117], alta: [100, 1276, 357, 83], solo: [477, 1276, 366, 83], recupera: [320, 1380, 310, 47], estado: [95, 1476, 751, 92], letra: 35, letraRec: 32, letraEstado: 33 }
@@ -186,7 +191,8 @@ var Acceso = (function() {
 		f = v ? escalaVertical(w, h) : Math.min(0.72, w * 0.8 / M.w, h * 0.62 / M.h);
 		var x = (w - M.w * f) / 2, y = v ? (h - M.h * f) / 2 : Math.min(h - M.h * f, Math.max(h * 0.31, (h - M.h * f) * 0.7));
 		lugar(t, 0, 0, M.w, M.h).style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + f + ')';
-		lugar(imagen(t, v ? 'inicio_vertical.jpg' : 'tablero.png'), 0, 0, M.w, v ? 1672 : 650);
+		lugar(imagen(t, SOLO_CUENTA ? (v ? 'inicio_vertical_web.webp' : 'tablero_web.webp') : v ? 'inicio_vertical.jpg' : 'tablero.png'), 0, 0, M.w, v ? 1672 : 650);
+		if (SOLO_CUENTA) M.alta = v ? [292, 1276, 357, 83] : [524, 494, 271, 70];
 		campoCorreo = campo(t, 'email', 'Correo electrónico', M.correo[0], M.correo[1], M.correo[2], M.correo[3], M.letra);
 		campoClave = campo(t, 'password', 'Contraseña', M.clave[0], M.clave[1], M.clave[2], M.clave[3], M.letra);
 		campoCorreo.value = correo; campoClave.value = clave;
@@ -197,13 +203,13 @@ var Acceso = (function() {
 		lugar(r, M.rec[0], M.rec[1], M.rec[2], M.rec[3]).style.fontSize = M.letraRec + 'px';
 		r.title = 'Recuerda el correo y la sesión en este dispositivo, sin guardar la contraseña.';
 		c.type = 'checkbox'; c.checked = recordar;
-		i.style.cssText = v ? 'width:60px;height:55px;background-image:url(' + ARTE + 'inicio_vertical.jpg);background-position:-150px -1072px' : 'width:50px;height:45px;background-image:url(' + ARTE + 'tablero.png);background-position:-430px -323px';
+		i.style.cssText = v ? 'width:60px;height:55px;background-image:url(' + ARTE + (SOLO_CUENTA ? 'inicio_vertical_web.webp' : 'inicio_vertical.jpg') + ');background-position:-150px -1072px' : 'width:50px;height:45px;background-image:url(' + ARTE + (SOLO_CUENTA ? 'tablero_web.webp' : 'tablero.png') + ');background-position:-430px -323px';
 		r.appendChild(document.createTextNode('Recordar acceso'));
 		c.onchange = function() { recordar = c.checked; if (!recordar) pon('eanda_acceso', null); pista(); };
 		pista();
 		toque(t, 'Iniciar sesión', M.entrar, entrar);
 		toque(t, 'Registrarse', M.alta, registrarse);
-		toque(t, 'Jugar sin conexión', M.solo, sinConexion);
+		if (!SOLO_CUENTA) toque(t, 'Jugar sin conexión', M.solo, sinConexion);
 		var q = toque(t, 'Recuperar cuenta', M.recupera, recuperar);
 		if (!v) { q.className = 'enlace'; q.textContent = 'Recuperar cuenta'; q.style.fontSize = '27px'; }
 		if (aviso) { var a = nodo('div', 'texto blanco', t); lugar(a, M.estado[0], M.estado[1], M.estado[2], M.estado[3]).style.fontSize = M.letraEstado + 'px'; a.style.overflow = 'visible'; a.setAttribute('role', 'status'); a.textContent = aviso; }
@@ -248,9 +254,9 @@ var Acceso = (function() {
 	function pantallaCarga() {
 		raiz.textContent = '';
 		var w = raiz.clientWidth, h = raiz.clientHeight, v = vertical(), f = escalaVertical(w, h), lado, cx = w / 2, cy, m = Math.min(w, h);
-		imagen(raiz, 'panorama.jpg', 'panorama');
+		imagen(raiz, SOLO_CUENTA ? 'panorama.webp' : 'panorama.jpg', 'panorama');
 		if (v) {
-			lugar(imagen(raiz, 'carga_vertical.jpg'), (w - 941 * f) / 2, (h - 1672 * f) / 2, 941 * f, 1672 * f);
+			lugar(imagen(raiz, SOLO_CUENTA ? 'carga_vertical.webp' : 'carga_vertical.jpg'), (w - 941 * f) / 2, (h - 1672 * f) / 2, 941 * f, 1672 * f);
 			lado = Math.min(941 * f * 0.112, h * 0.11); cy = (h - 1672 * f) / 2 + 1672 * f * 0.861;
 		} else { ponLogo(w, h); lado = Math.min(76, Math.max(18, m * 0.105)); cy = h * 0.78; }
 		var letra = Math.round(Math.min(39, Math.max(14, m * 0.043))), alto = Math.max(letra * 2.1, h * 0.06);
@@ -397,15 +403,17 @@ var Acceso = (function() {
 	}
 
 	// ---------- entrar ----------
-	async function entrar() {
+	/** `otra`: pase de la visita anterior, al volver a cargar la pagina. **/
+	async function entrar(otra) {
 		if (ocupado) return;
-		var mail = correo.trim(), c = clave, restaurar = recordar && !c && tieneAcceso(mail);
+		if (typeof otra != 'string') otra = null;
+		var mail = correo.trim(), c = clave, restaurar = !!otra || recordar && !c && tieneAcceso(mail);
 		clave = '';
 		if (!correoValido(mail) || (!c && !restaurar)) return listo('Introduce tu correo y contraseña.');
 		cargando('Conectando al servidor…');
 		var mal = await servicio(); if (mal) return listo(mal);
 		etiqueta = 'Verificando cuenta…'; pintar();
-		var r = restaurar ? await llamar('/auth/v1/token?grant_type=refresh_token', 'POST', { refresh_token: guardado().pase })
+		var r = restaurar ? await llamar('/auth/v1/token?grant_type=refresh_token', 'POST', { refresh_token: otra || guardado().pase })
 			: await llamar('/auth/v1/token?grant_type=password', 'POST', { email: mail, password: c });
 		c = '';
 		if (!r.ok) {
@@ -416,10 +424,16 @@ var Acceso = (function() {
 		var u = r.datos.user, nombre = String((u.user_metadata || {}).display_name || '').trim() || 'Comandante';
 		pon('eanda_acceso', recordar ? JSON.stringify({ correo: mail, pase: r.datos.refresh_token }) : null);
 		window.EANDA_CUENTA = { id: String(u.id), nombre: nombre };
-		abrir();
+		decir('Buscando tu partida…');
+		preparada(await Nube.abrir(window.EANDA_CUENTA, r.datos, mail));
 	}
 
-	function sinConexion() { if (ocupado) return; clave = ''; window.EANDA_CUENTA = null; abrir(); }
+	function preparada(r) {
+		if (r.error) { Nube.cerrar(); return listo(r.error); }
+		ocupado = false; abrir();
+	}
+
+	function sinConexion() { if (ocupado) return; clave = ''; window.EANDA_CUENTA = null; Nube.cerrar(); abrir(); }
 
 	// ---------- actualizaciones ----------
 	// Solo dentro de la app. Misma pantalla y mensajes que update_gate_355b.gd; la app baja y comprueba los archivos (Novedades.java).
@@ -465,6 +479,9 @@ var Acceso = (function() {
 		if (pedido) return;
 		pedido = true;
 		cargando('Cargando tu imperio…');
+		try { await Descarga.completa(function(n) { decir('Cargando tu imperio… ' + n + ' %'); }); }
+		catch (e) { pedido = false; return sinRed(); }
+		decir('Preparando tu isla…');
 		await cargarIdioma();
 		window.onGameLoaded = asentar;
 		pedido = 'listo'; arrancar();
@@ -473,8 +490,51 @@ var Acceso = (function() {
 		if (pedido != 'listo' || !leido || abierto) return;
 		abierto = true;
 		resolucion();
+		dibujo();
+		vigilar();
 		lime.embed('juego', 'openfl-content', 0, 0, { parameters: {} });
 	}
+	/** La descarga se corto varias veces: se puede seguir donde iba. **/
+	function sinRed() {
+		ocupado = false; pintar();
+		abrirForma('Conexión interrumpida', 360, function(f) {
+			f.texto('No se pudo terminar de descargar el juego. Lo que ya bajó queda guardado y continúa desde ahí.', 96, 120, 27);
+			f.boton('Reintentar', 163, 246, 374, 70, '#57980b', function() { forma = null; Descarga.empezar(); abrir(); });
+		});
+	}
+	/** Equipos sin tarjeta grafica util: el navegador la imita con el procesador y va tres veces mas lento que dibujando directo. Se ve igual. **/
+	function dibujo() {
+		if (APP) return;
+		var bueno = false;
+		try {
+			var c = document.createElement('canvas'), g = c.getContext('webgl', { failIfMajorPerformanceCaveat: true }), x = g && g.getExtension('WEBGL_debug_renderer_info');
+			bueno = !!g && !/swiftshader|llvmpipe|software|basic render/i.test(x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '');
+			if (g && g.getExtension('WEBGL_lose_context')) g.getExtension('WEBGL_lose_context').loseContext();
+		} catch (e) {}
+		if (parametros.get('dibujo') == 'simple') bueno = false;
+		window.EANDA_DIBUJO = bueno ? 'tarjeta' : 'simple';
+		if (bueno) {
+			// Tras un rato en segundo plano, iPhone y algunos equipos sueltan los dibujos ya cargados: se vuelve a entrar solo, con la partida guardada.
+			var perdida = false;
+			window.addEventListener('webglcontextlost', function() { perdida = true; revisar(); }, true);
+			window.addEventListener('webglcontextrestored', function() { perdida = false; }, true);
+			document.addEventListener('visibilitychange', revisar);
+			function revisar() { setTimeout(function() { if (perdida && !document.hidden) otraVez(); }, 2500); }
+			return;
+		}
+		var normal = HTMLCanvasElement.prototype.getContext;
+		HTMLCanvasElement.prototype.getContext = function(t) { return /webgl/.test(t) ? null : normal.apply(this, arguments); };
+	}
+	/** Si algo se atora al abrir, se dice y se ofrece volver a intentar, en vez de esperar para siempre. **/
+	function vigilar() {
+		setTimeout(function() {
+			if (terminado || raiz.querySelector('.sombra')) return;
+			var b = nodo('button', 'boton orilla otra', raiz);
+			b.type = 'button'; b.textContent = 'Está tardando. Reintentar'; b.onclick = otraVez;
+		}, 75000);
+	}
+	function otraVez() { if (Nube.activa()) Nube.recargar(); else location.reload(); }
+
 	/** Espera a que lleguen los graficos de la isla y el juego vaya parejo; antes se veia armarse a tirones. **/
 	function asentar() {
 		var inicio = performance.now(), previo = inicio, quieto = inicio;
@@ -496,16 +556,20 @@ var Acceso = (function() {
 	}
 
 	(async function iniciar() {
-		var g = guardado();
+		var g = guardado(), volver = null;
 		if (g && g.correo) { correo = g.correo; recordar = true; }
+		Nube.iniciar(llamar, function(p) { var a = guardado(); if (a && a.correo == correo.trim()) pon('eanda_acceso', JSON.stringify({ correo: a.correo, pase: p })); });
+		try { volver = JSON.parse(sessionStorage.getItem('eanda_volver') || 'null'); sessionStorage.removeItem('eanda_volver'); } catch (e) {}
+		Descarga.empezar().catch(function() {});
 		var ultimo; window.addEventListener('resize', function() {
 			// Con el teclado del telefono abierto no se vuelve a dibujar: se perderia lo que se escribe.
 			clearTimeout(ultimo); ultimo = setTimeout(function() { var a = document.activeElement; if (!(a && a.tagName == 'INPUT' && a.type != 'checkbox' && matchMedia('(pointer: coarse)').matches)) pintar(); }, 60);
 		});
 		idioma = parametros.get('idioma') || lee('eanda_idioma') || 'es';
 		await buscarNovedades();
-		if (parametros.get('prueba') == '1' || parametros.get('directo') == '1') return abrir();
+		if (!SOLO_CUENTA && (parametros.get('prueba') == '1' || parametros.get('directo') == '1')) return abrir();
 		pantallaAcceso();
+		if (volver && volver.pase) { correo = volver.correo; entrar(volver.pase); }
 		idiomas = await json('./idiomas/lista.json') || [];
 		if (!ocupado && !forma) pintar();
 	})();
@@ -513,7 +577,8 @@ var Acceso = (function() {
 	return {
 		juegoLeido: function() { leido = true; if (APP) APP.sano(); arrancar(); },
 		novedad: function(estado, hechos, total, texto) { if (alAvisar) alAvisar(estado, hechos, total, texto); },
-		fallo: function(m) { pedido = false; listo(m); },
+		/** Fallo sin arreglo al abrir (lo llama tambien el juego si un archivo indispensable no llego). **/
+		fallo: function(m) { if (terminado) return; if (!abierto) { pedido = false; return listo(m); } ocupado = false; pintar(); abrirForma('No se pudo abrir', 360, function(f) { f.texto(m, 96, 120, 26); f.boton('Reintentar', 163, 246, 374, 70, '#57980b', otraVez); }); },
 		quitar: quitar
 	};
 })();
