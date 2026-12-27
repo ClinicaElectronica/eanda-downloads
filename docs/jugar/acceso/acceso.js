@@ -1,0 +1,519 @@
+'use strict';
+/*
+	Pantallas de carga, inicio, registro y recuperacion. Mismo arte, medidas, textos y validaciones
+	que scripts/startup_192.gd, loading_visual_355b.gd y online_client_189.gd del proyecto de Godot.
+	El juego (juego.js) se abre solo despues de elegir cuenta o "Jugar sin conexion".
+*/
+var Acceso = (function() {
+	var SERVIDOR = 'https://c--bac1e9d1-604c-4cfe-9309-22eeda95f649-prod.lovable.cloud';
+	var LLAVE_PUBLICA = 'sb_publishable_Gs-EagXa-W17sO5daKGtNA_lNERR5QD';
+	var CONFIRMACION = 'https://clinicaelectronica.github.io/eanda-downloads/auth/confirmacion.html';
+	var ARTE = './acceso/';
+	var raiz = document.getElementById('acceso');
+	var parametros = new URLSearchParams(location.search);
+	var correo = '', clave = '', recordar = false, aviso = '';
+	var ocupado = false, etiqueta = 'Cargando tu imperio…', forma = null, reenviarDesde = 0;
+	var leido = false, pedido = false, abierto = false, terminado = false;
+	var idiomas = [], idioma = 'es', graficos = lee('eanda_graficos') || (matchMedia('(pointer: coarse)').matches ? 'fluido' : 'nitido'), campoCorreo, campoClave;
+
+	// ---------- memoria de este equipo ----------
+	function lee(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+	function pon(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+	function guardado() { try { return JSON.parse(lee('eanda_acceso') || 'null'); } catch (e) { return null; } }
+	function tieneAcceso(mail) { var g = guardado(); return !!(g && g.correo == mail && g.pase); }
+
+	// ---------- servidor ----------
+	function correoValido(v) { return v.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v); }
+
+	async function llamar(ruta, verbo, datos, pase) {
+		var corte = new AbortController(), reloj = setTimeout(function() { corte.abort(); }, 20000), r, cuerpo = null;
+		var cab = { apikey: LLAVE_PUBLICA, 'Content-Type': 'application/json' };
+		if (pase) cab.Authorization = 'Bearer ' + pase;
+		try {
+			r = await fetch(SERVIDOR + ruta, { method: verbo, headers: cab, body: datos == null ? undefined : JSON.stringify(datos), signal: corte.signal, credentials: 'omit' });
+			try { cuerpo = await r.json(); } catch (e) {}
+		} catch (e) {
+			return { ok: false, red: true, estado: 0, mensaje: 'Servidor no accesible. Verifica la conexión.' };
+		} finally { clearTimeout(reloj); }
+		return r.ok ? { ok: true, estado: r.status, datos: cuerpo } : { ok: false, estado: r.status, datos: cuerpo, codigo: String((cuerpo || {}).error_code || (cuerpo || {}).code || '').toLowerCase(), mensaje: error(cuerpo, r.status) };
+	}
+
+	function error(d, estado) {
+		if (estado == 429) return 'Demasiados intentos. Espera antes de volver a probar.';
+		if (!d || typeof d != 'object') return 'Operación rechazada (HTTP ' + estado + ').';
+		var c = String(d.error_code || d.code || '').toLowerCase(), t = String(d.msg || d.message || d.error_description || '').toLowerCase();
+		function hay(x) { return t.indexOf(x) >= 0; }
+		if (c == 'email_not_confirmed' || hay('email not confirmed')) return 'Confirma tu correo. Puedes reenviar la confirmación desde Recuperar cuenta.';
+		if (c == 'user_already_exists' || c == 'email_exists' || hay('already registered')) return 'Ese correo ya está registrado. Inicia sesión o recupera tu cuenta.';
+		if (c == 'invalid_credentials' || hay('invalid login credentials')) return 'Correo o contraseña incorrectos, o cuenta aún no confirmada.';
+		if (c == 'weak_password' || hay('password should be') || hay('password should contain')) {
+			var razones = (d.weak_password && Array.isArray(d.weak_password.reasons)) ? d.weak_password.reasons : [], p = [], n = /password should be at least ([0-9]{1,3}) characters/.exec(t);
+			if (razones.indexOf('length') >= 0 || n) p.push(n ? 'Mínimo exigido por el servidor: ' + n[1] + ' caracteres.' : 'La contraseña es demasiado corta para el servidor.');
+			if (razones.indexOf('characters') >= 0 || hay('password should contain')) p.push('Faltan tipos de caracteres exigidos por el servidor. Revisa los requisitos de letras, números, mayúsculas o símbolos.');
+			if (razones.indexOf('pwned') >= 0 || hay('known to be weak')) p.push('Contraseña conocida como insegura o filtrada. Elige otra distinta.');
+			return 'Contraseña no aceptada. ' + (p.length ? p.join(' ') : 'El servidor no indicó el requisito exacto. Revisa su política de contraseñas.');
+		}
+		if (c == 'email_address_invalid' || c == 'validation_failed') return 'Revisa el correo y los datos del formulario.';
+		if (c == 'over_email_send_rate_limit' || c == 'over_request_rate_limit' || hay('rate limit')) return 'Límite de envío alcanzado. Espera antes de solicitar otro correo.';
+		if (c == 'email_address_not_authorized') return 'El servidor de correo todavía no autoriza ese destinatario.';
+		if (c == 'signup_disabled') return 'El registro de nuevas cuentas está deshabilitado.';
+		if (c == 'otp_expired' || c == 'otp_disabled' || c == 'invalid_otp' || hay('token has expired or is invalid')) return 'Enlace inválido o caducado. Solicita otro correo.';
+		if (c == 'unexpected_failure' || estado >= 500) return 'El servidor no pudo completar la operación.';
+		return 'Operación rechazada (HTTP ' + estado + (/^[a-z_][a-z0-9_]{0,59}$/.test(c) ? ', ' + c : '') + ').';
+	}
+
+	/** Mensaje de por que no se puede usar el servidor, o null si esta listo. **/
+	async function servicio() {
+		var r;
+		for (var i = 0; i < 2; i++) {
+			if (i) await new Promise(function(f) { setTimeout(f, 1500); });
+			r = await llamar('/rest/v1/rpc/service_status', 'POST', {});
+			if (r.ok || !(r.red || [408, 500, 502, 503, 504].indexOf(r.estado) >= 0)) break;
+		}
+		if (r.ok) {
+			var d = r.datos;
+			if (d && d.database == 'ok' && d.security_revision >= 2 && d.avatar_revision >= 1) return null;
+			return d && typeof d == 'object' ? 'Servidor incompatible con el piloto seguro.' : 'Respuesta de disponibilidad inválida.';
+		}
+		if (r.red) return 'No se pudo conectar al servidor. Intenta nuevamente.';
+		if (r.estado == 429) return 'Servidor ocupado (HTTP 429). Espera un minuto antes de reintentar.';
+		if (r.estado == 401 || r.estado == 403) return 'Consulta de disponibilidad rechazada (HTTP ' + r.estado + ').';
+		if (r.estado == 404) return 'Servicio de disponibilidad no encontrado (HTTP 404).';
+		if (r.estado >= 500) return 'Servicio temporalmente no disponible (HTTP ' + r.estado + ').';
+		return 'No se pudo consultar el servidor (HTTP ' + r.estado + ').';
+	}
+
+	function mismaCuenta(d, mail) { return !!(d && d.access_token && d.user && d.user.id && String(d.user.email || '').toLowerCase() == mail.toLowerCase()); }
+
+	// ---------- sonidos ----------
+	/** Los mismos del juego y como en Godot: al pasar por un boton, al tocarlo, al abrir y cerrar una ventana, y la musica de la isla. **/
+	var sonidos = (function() {
+		var Ctx = window.AudioContext || window.webkitAudioContext, ctx = null, hechos = {}, encima = null, musica = null, fin = false;
+		var ARCHIVOS = { clic: [ARTE + 'sonidos/clic.mp3', 1], paso: [ARTE + 'sonidos/paso.mp3', 2.5], abre: [ARTE + 'sonidos/abre.mp3', 1], cierra: [ARTE + 'sonidos/cierra.mp3', 1], musica: ['./recursos/assets/sound/music/music_ambient.mp3', 0.5] };
+		function callado(k) { return lee('eanda_callado_' + k) == '1'; }
+		function abrir(k) {
+			return hechos[k] || (hechos[k] = fetch(ARCHIVOS[k][0]).then(function(r) { return r.arrayBuffer(); }).then(function(b) { return new Promise(function(si, no) { ctx.decodeAudioData(b, si, no); }); }).catch(function() { return null; }));
+		}
+		function tocar(k) {
+			if (!ctx || ctx.state != 'running' || callado('sfx')) return;
+			abrir(k).then(function(b) {
+				if (!b) return;
+				var n = ctx.createBufferSource(), g = ctx.createGain();
+				n.buffer = b; g.gain.value = ARCHIVOS[k][1]; n.connect(g); g.connect(ctx.destination); n.start();
+			});
+		}
+		function empezarMusica() {
+			if (musica || fin || callado('music')) return;
+			musica = {};
+			abrir('musica').then(function(b) {
+				if (!b || fin) return;
+				var n = ctx.createBufferSource(), g = musica.g = ctx.createGain();
+				musica.n = n; n.buffer = b; n.loop = true; g.gain.value = ARCHIVOS.musica[1]; n.connect(g); g.connect(ctx.destination); n.start();
+			});
+		}
+		function despertar() {
+			if (!ctx || fin) return;
+			if (ctx.state == 'running') empezarMusica();
+			else ctx.resume().then(function() { if (ctx.state == 'running') empezarMusica(); }).catch(function() {});
+		}
+		function boton(e) { var b = e.target && e.target.closest ? e.target.closest('button,input,select,label') : null; return b && b.tagName == 'INPUT' && b.type == 'checkbox' ? b.closest('label') || b : b; }
+		if (Ctx) try {
+			ctx = new Ctx();
+			['clic', 'paso', 'abre', 'cierra'].forEach(abrir);
+			raiz.addEventListener('pointerdown', function(e) {
+				var b = boton(e);
+				if (ctx.state == 'running') { if (b) tocar('clic'); } else ctx.resume().then(function() { if (b) tocar('clic'); }).catch(function() {});
+			}, true);
+			raiz.addEventListener('pointerover', function(e) {
+				var b = boton(e);
+				if (e.pointerType == 'mouse' && b && b != encima) tocar('paso');
+				encima = b;
+			}, true);
+			raiz.addEventListener('change', function(e) { if (e.target.tagName == 'SELECT') tocar('clic'); }, true);
+			['pointerdown', 'pointerup', 'keydown'].forEach(function(t) { window.addEventListener(t, despertar, true); });
+			document.addEventListener('visibilitychange', function() { if (fin) return; document.hidden ? ctx.suspend() : despertar(); });
+			despertar();
+		} catch (e) { ctx = null; }
+		return {
+			tocar: tocar,
+			/** El juego ya puso su propia musica: esta se apaga poco a poco. **/
+			terminar: function() {
+				if (fin) return;
+				fin = true;
+				if (!ctx) return;
+				if (musica && musica.g) musica.g.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+				setTimeout(function() { ctx.close().catch(function() {}); hechos = {}; }, 900);
+			}
+		};
+	})();
+
+	// ---------- dibujo ----------
+	function nodo(tipo, clase, padre) { var e = document.createElement(tipo); if (clase) e.className = clase; if (padre) padre.appendChild(e); return e; }
+	function imagen(padre, archivo, clase) { var i = nodo('img', clase, padre); i.src = ARTE + archivo; i.alt = ''; return i; }
+	function lugar(e, x, y, w, h) { e.style.left = x + 'px'; e.style.top = y + 'px'; e.style.width = w + 'px'; e.style.height = h + 'px'; return e; }
+	function vertical() { return raiz.clientWidth < raiz.clientHeight * 0.65; }
+	function escalaVertical(w, h) { return Math.min(Math.max(w / 941, h / 1672), Math.min(w / (941 - 176), h / (1672 - 180))); }
+
+	function ponLogo(w, h) {
+		var f = Math.min(w * 0.43 / 566, h * 0.24 / 252, 420 / 566);
+		lugar(imagen(raiz, 'logo.png'), (w - 566 * f) / 2, h * 0.045, 566 * f, 252 * f);
+	}
+
+	function campo(padre, tipo, pista, x, y, w, h, letra, tope) {
+		var c = nodo('input', '', padre);
+		c.type = tipo; c.placeholder = pista; c.maxLength = tope || 256; c.autocapitalize = 'off'; c.spellcheck = false;
+		c.autocomplete = tipo == 'password' ? 'current-password' : tipo == 'email' ? 'email' : 'off';
+		c.style.fontSize = letra + 'px';
+		return lugar(c, x, y, w, h);
+	}
+
+	function toque(padre, nombre, r, accion) {
+		var b = nodo('button', 'toque', padre);
+		b.type = 'button'; b.title = nombre; b.setAttribute('aria-label', nombre); b.onclick = accion;
+		return lugar(b, r[0], r[1], r[2], r[3]);
+	}
+
+	function pista() { if (campoClave) campoClave.placeholder = recordar && tieneAcceso(campoCorreo.value.trim()) ? 'Acceso guardado' : 'Contraseña'; }
+
+	function pantallaAcceso() {
+		raiz.textContent = '';
+		var w = raiz.clientWidth, h = raiz.clientHeight, v = vertical(), t, f;
+		imagen(raiz, 'panorama.jpg', 'panorama');
+		if (!v) ponLogo(w, h);
+		t = nodo('div', 'tabla', raiz);
+		var M = v ? { w: 941, h: 1672, correo: [211, 918, 604, 47], clave: [211, 1005, 604, 49], rec: [150, 1073, 410, 58], entrar: [123, 1137, 696, 117], alta: [100, 1276, 357, 83], solo: [477, 1276, 366, 83], recupera: [320, 1380, 310, 47], estado: [95, 1476, 751, 92], letra: 35, letraRec: 32, letraEstado: 33 }
+			: { w: 1414, h: 748, correo: [474, 180, 454, 47], clave: [474, 257, 454, 47], rec: [423, 317, 350, 56], entrar: [429, 379, 482, 100], alta: [374, 494, 271, 70], solo: [666, 494, 282, 70], recupera: [390, 583, 556, 45], estado: [340, 658, 734, 82], letra: 32, letraRec: 29, letraEstado: 27 };
+		f = v ? escalaVertical(w, h) : Math.min(0.72, w * 0.8 / M.w, h * 0.62 / M.h);
+		var x = (w - M.w * f) / 2, y = v ? (h - M.h * f) / 2 : Math.min(h - M.h * f, Math.max(h * 0.31, (h - M.h * f) * 0.7));
+		lugar(t, 0, 0, M.w, M.h).style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + f + ')';
+		lugar(imagen(t, v ? 'inicio_vertical.jpg' : 'tablero.png'), 0, 0, M.w, v ? 1672 : 650);
+		campoCorreo = campo(t, 'email', 'Correo electrónico', M.correo[0], M.correo[1], M.correo[2], M.correo[3], M.letra);
+		campoClave = campo(t, 'password', 'Contraseña', M.clave[0], M.clave[1], M.clave[2], M.clave[3], M.letra);
+		campoCorreo.value = correo; campoClave.value = clave;
+		campoCorreo.oninput = function() { correo = campoCorreo.value; clave = campoClave.value = ''; pista(); };
+		campoClave.oninput = function() { clave = campoClave.value; };
+		campoClave.onkeydown = function(e) { if (e.key == 'Enter') entrar(); };
+		var r = nodo('label', 'recordar', t), c = nodo('input', '', r), i = nodo('i', '', r);
+		lugar(r, M.rec[0], M.rec[1], M.rec[2], M.rec[3]).style.fontSize = M.letraRec + 'px';
+		r.title = 'Recuerda el correo y la sesión en este dispositivo, sin guardar la contraseña.';
+		c.type = 'checkbox'; c.checked = recordar;
+		i.style.cssText = v ? 'width:60px;height:55px;background-image:url(' + ARTE + 'inicio_vertical.jpg);background-position:-150px -1072px' : 'width:50px;height:45px;background-image:url(' + ARTE + 'tablero.png);background-position:-430px -323px';
+		r.appendChild(document.createTextNode('Recordar acceso'));
+		c.onchange = function() { recordar = c.checked; if (!recordar) pon('eanda_acceso', null); pista(); };
+		pista();
+		toque(t, 'Iniciar sesión', M.entrar, entrar);
+		toque(t, 'Registrarse', M.alta, registrarse);
+		toque(t, 'Jugar sin conexión', M.solo, sinConexion);
+		var q = toque(t, 'Recuperar cuenta', M.recupera, recuperar);
+		if (!v) { q.className = 'enlace'; q.textContent = 'Recuperar cuenta'; q.style.fontSize = '27px'; }
+		if (aviso) { var a = nodo('div', 'texto blanco', t); lugar(a, M.estado[0], M.estado[1], M.estado[2], M.estado[3]).style.fontSize = M.letraEstado + 'px'; a.style.overflow = 'visible'; a.setAttribute('role', 'status'); a.textContent = aviso; }
+		ajustes();
+	}
+
+	function selector(caja, nombre, lista, valor, cambio) {
+		var d = nodo('label', '', caja), s;
+		d.appendChild(document.createTextNode(nombre));
+		s = nodo('select', '', d);
+		lista.forEach(function(x) { var o = nodo('option', '', s); o.value = x.codigo; o.textContent = x.nombre; });
+		s.value = valor;
+		s.onchange = function() { cambio(s.value); };
+	}
+	function ajustes() {
+		if (APP) nodo('div', 'version', raiz).textContent = 'Versión ' + APP.version();
+		var d = nodo('div', 'ajustes', raiz);
+		if (idiomas.length > 1) selector(d, 'Idioma', idiomas, idioma, function(v) { idioma = v; pon('eanda_idioma', v); });
+		if ((window.devicePixelRatio || 1) > 1) selector(d, 'Gráficos', [{ codigo: 'fluido', nombre: 'Fluidos' }, { codigo: 'nitido', nombre: 'Nítidos' }], graficos, function(v) { graficos = v; pon('eanda_graficos', v); });
+	}
+	/** Fluidos: 750 puntos de alto, la medida a la que se dibujo el juego. Pintar mas no agrega detalle al arte y en un telefono cuesta el doble. **/
+	function resolucion() {
+		var real = window.devicePixelRatio || 1, alto = Math.min(innerWidth, innerHeight);
+		var usar = graficos == 'fluido' ? Math.min(real, Math.max(1, 750 / alto)) : real;
+		if (usar != real) Object.defineProperty(window, 'devicePixelRatio', { get: function() { return usar; }, configurable: true });
+	}
+
+	// Rueda de carga: 12 barras, una vuelta cada 1.2 s, igual que la de Godot. Se dibuja una vez y la gira el
+	// navegador por su cuenta (acceso.css): asi no se detiene aunque el juego este ocupado cargando.
+	function dibujarRueda(rueda) {
+		var g = rueda.getContext('2d'), n = rueda.width, r = n * 0.4, grueso = Math.max(2, r * 0.25), borde = Math.max(1, grueso * 0.24);
+		g.lineCap = 'round';
+		for (var i = 0; i < 12; i++) {
+			var a = i * Math.PI / 6 - Math.PI / 2, luz = 1 - ((12 - i) % 12) / 12, s = luz * luz * (3 - 2 * luz), c = Math.round(255 * (0.4 + 0.6 * s));
+			[[grueso + borde * 2.7, 'rgba(5,5,5,.45)'], [grueso + borde * 2, '#14110f'], [grueso, 'rgb(' + c + ',' + c + ',' + c + ')']].forEach(function(p) {
+				g.beginPath(); g.moveTo(n / 2 + Math.cos(a) * r * 0.67, n / 2 + Math.sin(a) * r * 0.67); g.lineTo(n / 2 + Math.cos(a) * r, n / 2 + Math.sin(a) * r);
+				g.lineWidth = p[0]; g.strokeStyle = p[1]; g.stroke();
+			});
+		}
+	}
+
+	function pantallaCarga() {
+		raiz.textContent = '';
+		var w = raiz.clientWidth, h = raiz.clientHeight, v = vertical(), f = escalaVertical(w, h), lado, cx = w / 2, cy, m = Math.min(w, h);
+		imagen(raiz, 'panorama.jpg', 'panorama');
+		if (v) {
+			lugar(imagen(raiz, 'carga_vertical.jpg'), (w - 941 * f) / 2, (h - 1672 * f) / 2, 941 * f, 1672 * f);
+			lado = Math.min(941 * f * 0.112, h * 0.11); cy = (h - 1672 * f) / 2 + 1672 * f * 0.861;
+		} else { ponLogo(w, h); lado = Math.min(76, Math.max(18, m * 0.105)); cy = h * 0.78; }
+		var letra = Math.round(Math.min(39, Math.max(14, m * 0.043))), alto = Math.max(letra * 2.1, h * 0.06);
+		cy = Math.min(cy, h - h * 0.025 - alto - lado * 0.65);
+		var d = Math.min(2, window.devicePixelRatio || 1);
+		var rueda = nodo('canvas', 'rueda', raiz); rueda.width = rueda.height = Math.round(lado * d); lugar(rueda, cx - lado / 2, cy - lado / 2, lado, lado);
+		var t = nodo('div', 'texto blanco carga', raiz); t.style.fontSize = letra + 'px'; t.style.overflow = 'visible'; t.setAttribute('role', 'status'); t.textContent = etiqueta;
+		lugar(t, w * 0.04, cy + lado * 0.65, w * 0.92, alto);
+		dibujarRueda(rueda);
+	}
+
+	/** Cambia el texto sin volver a dibujar la pantalla. **/
+	function decir(m) { etiqueta = m; var t = raiz.querySelector('.carga'); if (t) t.textContent = m; }
+	function pintar() { if (terminado) return; if (ocupado) pantallaCarga(); else { pantallaAcceso(); if (forma) forma.pintar(); } }
+	function cargando(m) { ocupado = true; etiqueta = m; if (document.activeElement) document.activeElement.blur(); pantallaCarga(); }
+	function listo(m) { ocupado = false; aviso = m; clave = ''; pintar(); }
+
+	// ---------- formularios ----------
+	/** `partes(f)` dibuja el contenido. Lo escrito se conserva si la pantalla cambia de forma. **/
+	function abrirForma(titulo, alto, partes) {
+		if (ocupado || forma) return;
+		var valores = {}, mensaje = '';
+		forma = {
+			caja: null, aviso: null,
+			entrada: function(id, tipo, texto, y, h, letra, tope, inicial) {
+				var c = campo(forma.caja, tipo, texto, 38, y, 624, h, letra, tope);
+				if (tipo == 'password') c.autocomplete = 'new-password';
+				if (valores[id] == null) valores[id] = inicial || '';
+				c.value = valores[id]; c.oninput = function() { valores[id] = c.value; };
+			},
+			valor: function(id) { return valores[id]; },
+			texto: function(m, y, h, letra) { var t = nodo('div', 'texto', forma.caja); lugar(t, 24, y, 652, h).style.fontSize = letra + 'px'; t.textContent = m; return t; },
+			errores: function(y, h, letra) { forma.aviso = forma.texto(mensaje, y, h, letra); forma.aviso.style.color = '#933515'; forma.aviso.setAttribute('role', 'alert'); },
+			di: function(m) { mensaje = m; forma.aviso.textContent = m; },
+			boton: function(m, x, y, w, h, color, accion) { var b = nodo('button', 'boton orilla', forma.caja); b.type = 'button'; b.textContent = m; b.style.background = color; b.onclick = accion; lugar(b, x, y, w, h); },
+			enlace: function(m, y, h, accion) { var b = nodo('button', 'enlace', forma.caja); b.type = 'button'; b.textContent = m; b.style.fontSize = '24px'; b.onclick = accion; lugar(b, 38, y, 624, h); },
+			pintar: function() {
+				var viejo = raiz.querySelector('.sombra'); if (viejo) viejo.remove();
+				var s = nodo('div', 'sombra', raiz), w = raiz.clientWidth, h = raiz.clientHeight, f = Math.min((w - 24) / 700, (h - 24) / alto);
+				forma.caja = nodo('div', 'tabla forma', s); forma.caja.setAttribute('role', 'dialog'); forma.caja.setAttribute('aria-label', titulo);
+				lugar(forma.caja, 0, 0, 700, alto).style.transform = 'translate(' + (w - 700 * f) / 2 + 'px,' + (h - alto * f) / 2 + 'px) scale(' + f + ')';
+				lugar(nodo('div', 'borde', forma.caja), 3, 3, 688, alto - 12);
+				var c = nodo('div', 'cabeza texto', forma.caja); lugar(c, 9, 9, 676, 70); nodo('span', 'orilla', c).textContent = titulo;
+				partes(forma);
+			}
+		};
+		forma.pintar();
+		sonidos.tocar('abre');
+	}
+	function cerrarForma() { forma = null; sonidos.tocar('cierra'); pintar(); }
+
+	function registrarse() {
+		abrirForma('Registrar comandante', 680, function(f) {
+			f.texto('Crea tu cuenta para jugar en línea.', 92, 52, 27);
+			f.entrada('nombre', 'text', 'Nombre de comandante', 150, 66, 29, 40);
+			f.entrada('correo', 'email', 'Correo electrónico', 228, 66, 29, 254, correo);
+			f.entrada('clave', 'password', 'Contraseña (mínimo 8 caracteres)', 306, 66, 29);
+			f.entrada('otra', 'password', 'Repetir contraseña', 384, 66, 29);
+			f.errores(456, 54, 22);
+			f.boton('Cancelar', 38, 516, 234, 65, '#69757f', cerrarForma);
+			f.boton('Crear cuenta', 288, 516, 374, 65, '#57980b', function() {
+				var mail = f.valor('correo').trim(), c = f.valor('clave'), n = f.valor('nombre').trim();
+				if (!correoValido(mail) || c.length < 8 || !n) return f.di('Completa el nombre, correo y contraseña de 8 caracteres.');
+				if (c != f.valor('otra')) return f.di('Las contraseñas no coinciden.');
+				forma = null; alta(mail, c, n);
+			});
+			f.enlace('Reenviar confirmación', 587, 42, function() { reenviarDe(f); });
+		});
+	}
+	function reenviarDe(f) {
+		var mail = f.valor('correo').trim();
+		if (!correoValido(mail)) return f.di('Introduce un correo válido.');
+		forma = null; reenviar(mail);
+	}
+
+	var CORREO_ENVIADO = 'Abre el enlace de tu correo y vuelve para iniciar sesión.';
+	async function alta(mail, c, n) {
+		cargando('Conectando al servidor…');
+		var mal = await servicio(); if (mal) return listo(mal);
+		var r = await llamar('/auth/v1/signup?redirect_to=' + encodeURIComponent(CONFIRMACION), 'POST', { email: mail, password: c, data: { display_name: n } });
+		if (!r.ok) return listo(r.mensaje || 'No se pudo registrar.');
+		correo = mail; reenviarDesde = Date.now() + 60000;
+		listo(CORREO_ENVIADO);
+	}
+	async function reenviar(mail) {
+		correo = mail;
+		var falta = Math.ceil((reenviarDesde - Date.now()) / 1000);
+		if (falta > 0) return listo('Espera ' + falta + ' segundos para reenviar.');
+		cargando('Solicitando confirmación…');
+		var mal = await servicio(); if (mal) return listo(mal);
+		var r = await llamar('/auth/v1/resend?redirect_to=' + encodeURIComponent(CONFIRMACION), 'POST', { type: 'signup', email: mail });
+		reenviarDesde = Date.now() + 60000;
+		listo(r.ok ? CORREO_ENVIADO : r.mensaje || 'No se pudo reenviar el correo.');
+	}
+
+	function recuperar() {
+		abrirForma('Recuperar cuenta', 535, function(f) {
+			f.texto('Introduce el correo de tu cuenta.', 92, 58, 27);
+			f.entrada('correo', 'email', 'Correo electrónico', 154, 72, 29, 254, correo);
+			f.errores(231, 50, 22);
+			f.boton('Enviar recuperación', 38, 285, 624, 66, '#0876b8', function() {
+				var mail = f.valor('correo').trim();
+				if (!correoValido(mail)) return f.di('Introduce un correo válido.');
+				forma = null; pedirRecuperacion(mail);
+			});
+			f.boton('Reenviar confirmación', 38, 362, 624, 66, '#57980b', function() { reenviarDe(f); });
+			f.enlace('Cancelar', 436, 50, cerrarForma);
+		});
+	}
+	async function pedirRecuperacion(mail) {
+		cargando('Solicitando recuperación…');
+		var mal = await servicio(); if (mal) return listo(mal);
+		var r = await llamar('/auth/v1/recover?redirect_to=' + encodeURIComponent(CONFIRMACION), 'POST', { email: mail });
+		if (!r.ok) return listo(r.mensaje || 'No se pudo solicitar la recuperación.');
+		listo('Si la cuenta existe, recibirás un correo de recuperación.');
+		abrirForma('Restablecer contraseña', 500, function(f) {
+			f.texto('Copia el enlace de recuperación del correo sin abrirlo y pégalo aquí. No lo compartas.', 90, 100, 24);
+			f.entrada('enlace', 'password', 'Enlace de recuperación', 196, 70, 27, 4096);
+			f.entrada('clave', 'password', 'Nueva contraseña (mín. 8 caracteres)', 280, 70, 28);
+			f.errores(350, 30, 18);
+			f.boton('Cancelar', 38, 382, 234, 70, '#69757f', cerrarForma);
+			f.boton('Restablecer', 288, 382, 374, 70, '#57980b', function() {
+				var a = datosEnlace(f.valor('enlace').trim()), c = f.valor('clave');
+				if (!a || c.length < 8) return f.di('Comprueba el enlace y la nueva contraseña.');
+				forma = null; restablecer(mail, a, c);
+			});
+		});
+	}
+	function datosEnlace(t) {
+		try {
+			var u = new URL(t), p = u.searchParams, h = p.get('token_hash') || p.get('token');
+			if (u.origin != SERVIDOR || u.pathname != '/auth/v1/verify' || u.hash) return null;
+			return /^[A-Za-z0-9_-]{16,512}$/.test(h) && p.get('type') == 'recovery' ? { type: 'recovery', token_hash: h } : null;
+		} catch (e) { return null; }
+	}
+	async function restablecer(mail, a, c) {
+		cargando('Verificando recuperación…');
+		var r = await llamar('/auth/v1/verify', 'POST', a);
+		if (!r.ok) return listo(r.mensaje);
+		if (!mismaCuenta(r.datos, mail)) return listo('La recuperación no corresponde a este correo. Solicita un enlace nuevo.');
+		r = await llamar('/auth/v1/user', 'PUT', { password: c }, r.datos.access_token);
+		if (r.ok) pon('eanda_acceso', null);
+		listo(r.ok ? 'Contraseña actualizada. Inicia sesión.' : r.mensaje || 'No se pudo restablecer.');
+	}
+
+	// ---------- entrar ----------
+	async function entrar() {
+		if (ocupado) return;
+		var mail = correo.trim(), c = clave, restaurar = recordar && !c && tieneAcceso(mail);
+		clave = '';
+		if (!correoValido(mail) || (!c && !restaurar)) return listo('Introduce tu correo y contraseña.');
+		cargando('Conectando al servidor…');
+		var mal = await servicio(); if (mal) return listo(mal);
+		etiqueta = 'Verificando cuenta…'; pintar();
+		var r = restaurar ? await llamar('/auth/v1/token?grant_type=refresh_token', 'POST', { refresh_token: guardado().pase })
+			: await llamar('/auth/v1/token?grant_type=password', 'POST', { email: mail, password: c });
+		c = '';
+		if (!r.ok) {
+			if (restaurar && !r.red && r.estado < 500 && r.estado != 429) { pon('eanda_acceso', null); return listo('Tu acceso guardado caducó. Inicia sesión con tu contraseña.'); }
+			return listo(r.codigo == 'email_not_confirmed' ? CORREO_ENVIADO : r.mensaje || 'No se pudo iniciar sesión.');
+		}
+		if (!mismaCuenta(r.datos, mail)) return listo('Identidad de sesión no válida o correo sin confirmar.');
+		var u = r.datos.user, nombre = String((u.user_metadata || {}).display_name || '').trim() || 'Comandante';
+		pon('eanda_acceso', recordar ? JSON.stringify({ correo: mail, pase: r.datos.refresh_token }) : null);
+		window.EANDA_CUENTA = { id: String(u.id), nombre: nombre };
+		abrir();
+	}
+
+	function sinConexion() { if (ocupado) return; clave = ''; window.EANDA_CUENTA = null; abrir(); }
+
+	// ---------- actualizaciones ----------
+	// Solo dentro de la app. Misma pantalla y mensajes que update_gate_355b.gd; la app baja y comprueba los archivos (Novedades.java).
+	var APP = window.EANDA_APP && window.EANDA_APP.buscar ? window.EANDA_APP : null, alAvisar = null;
+	function espera(ms) { return new Promise(function(f) { setTimeout(f, ms); }); }
+	function buscarNovedades() {
+		if (!APP) return Promise.resolve();
+		cargando('Comprobando actualizaciones…');
+		return new Promise(function(seguir) {
+			var plazo = setTimeout(terminar, 20000);
+			function terminar() { clearTimeout(plazo); alAvisar = null; ocupado = false; seguir(); }
+			alAvisar = async function(estado, hechos, total, texto) {
+				clearTimeout(plazo);
+				if (estado == 'descargando') decir('Descargando actualización… ' + (total > 0 ? Math.max(0, Math.min(100, Math.floor(100 * hechos / total))) : 0) + ' %');
+				else if (estado == 'lista') { decir('Actualización descargada (100 %). Abriendo el juego…'); await espera(900); APP.aplicar(); }
+				else if (estado == 'fallo') { decir('Descarga incompleta. Se conserva la versión anterior.'); await espera(1500); terminar(); }
+				else if (estado == 'apk') { alAvisar = null; ocupado = false; pantallaAcceso(); avisarApk(texto, hechos == 1, seguir); }
+				else terminar();
+			};
+			try { APP.buscar(); } catch (e) { terminar(); }
+		});
+	}
+	/** Los cambios de la propia app no caben en una actualizacion: se baja el instalador de la pagina. **/
+	function avisarApk(enlace, obligatoria, seguir) {
+		abrirForma('Nueva versión', 380, function(f) {
+			f.texto('Hay una versión nueva del juego para instalar. Se instala encima de esta y conserva tu partida.', 96, 130, 28);
+			if (!obligatoria) f.boton('Ahora no', 38, 262, 234, 70, '#69757f', function() { cerrarForma(); seguir(); });
+			f.boton('Descargar', obligatoria ? 163 : 288, 262, 374, 70, '#57980b', function() { APP.descargar(enlace); });
+		});
+	}
+
+	async function json(ruta) { try { var r = await fetch(ruta); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+
+	/** Los textos hechos a mano mandan sobre los del traductor automatico (`xx_auto.json`). **/
+	async function cargarIdioma() {
+		if (idioma == 'en') return;
+		var a = await Promise.all([json('./idiomas/' + idioma + '.json'), json('./idiomas/' + idioma + '_auto.json')]);
+		if (!a[0] && !a[1]) return;
+		window.EANDA_IDIOMA = { codigo: idioma, textos: Object.assign({}, (a[1] || {}).textos, (a[0] || {}).textos), formas: Object.assign({}, (a[1] || {}).formas, (a[0] || {}).formas) };
+	}
+
+	async function abrir() {
+		if (pedido) return;
+		pedido = true;
+		cargando('Cargando tu imperio…');
+		await cargarIdioma();
+		window.onGameLoaded = asentar;
+		pedido = 'listo'; arrancar();
+	}
+	function arrancar() {
+		if (pedido != 'listo' || !leido || abierto) return;
+		abierto = true;
+		resolucion();
+		lime.embed('juego', 'openfl-content', 0, 0, { parameters: {} });
+	}
+	/** Espera a que lleguen los graficos de la isla y el juego vaya parejo; antes se veia armarse a tirones. **/
+	function asentar() {
+		var inicio = performance.now(), previo = inicio, quieto = inicio;
+		(function mirar() {
+			var t = performance.now();
+			if (window.Howler && (Howler._howls || []).some(function(h) { return h._duration > 20 && h.playing(); })) sonidos.terminar();
+			if (window.EANDA_PENDIENTES > 2 || t - previo > 120) quieto = t;
+			previo = t;
+			if (t - quieto > 500 || t - inicio > 8000) return quitar();
+			requestAnimationFrame(mirar);
+		})();
+	}
+	function quitar() {
+		if (terminado) return;
+		terminado = true;
+		sonidos.terminar();
+		raiz.classList.add('fuera');
+		setTimeout(function() { raiz.remove(); }, 500);
+	}
+
+	(async function iniciar() {
+		var g = guardado();
+		if (g && g.correo) { correo = g.correo; recordar = true; }
+		var ultimo; window.addEventListener('resize', function() {
+			// Con el teclado del telefono abierto no se vuelve a dibujar: se perderia lo que se escribe.
+			clearTimeout(ultimo); ultimo = setTimeout(function() { var a = document.activeElement; if (!(a && a.tagName == 'INPUT' && a.type != 'checkbox' && matchMedia('(pointer: coarse)').matches)) pintar(); }, 60);
+		});
+		idioma = parametros.get('idioma') || lee('eanda_idioma') || 'es';
+		await buscarNovedades();
+		if (parametros.get('prueba') == '1' || parametros.get('directo') == '1') return abrir();
+		pantallaAcceso();
+		idiomas = await json('./idiomas/lista.json') || [];
+		if (!ocupado && !forma) pintar();
+	})();
+
+	return {
+		juegoLeido: function() { leido = true; if (APP) APP.sano(); arrancar(); },
+		novedad: function(estado, hechos, total, texto) { if (alAvisar) alAvisar(estado, hechos, total, texto); },
+		fallo: function(m) { pedido = false; listo(m); },
+		quitar: quitar
+	};
+})();
