@@ -68,7 +68,7 @@ var Nube = (function() {
 	function resumen(t) {
 		try {
 			var u = (typeof t == 'string' ? JSON.parse(t) : t).user_object.userInfo, j = u.player;
-			return { nivel: j.level, xp: j.xp, isla: u.worldName };
+			return { nivel: j.level, xp: j.xp, isla: u.worldName, corazon: j.socialLevelGood };
 		} catch (e) { return null; }
 	}
 	function paquete(t, id) {
@@ -216,6 +216,9 @@ var Nube = (function() {
 		iniciar: function(f, renovado) { llamar = f; alRenovar = renovado; },
 		abrir: abrir, cambio: cambio,
 		activa: function() { return !!cuenta; },
+		cuenta: function() { return cuenta; },
+		/** Llama una funcion del servidor con la sesion de la cuenta. **/
+		rpc: async function(nombre, datos) { return cuenta ? pedir('/rest/v1/rpc/' + nombre, 'POST', datos || {}) : { ok: false, sesion: true }; },
 		partida: function() { return texto; },
 		subir: subir, recargar: recargar, cerrar: function() { cuenta = null; },
 		_doblar: doblar, _desdoblar: desdoblar

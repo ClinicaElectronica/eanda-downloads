@@ -1854,7 +1854,7 @@ ApplicationMain.main = function() {
 };
 ApplicationMain.create = function(config) {
 	var app = new openfl_display_Application();
-	app.meta.h["build"] = "40";
+	app.meta.h["build"] = "41";
 	app.meta.h["company"] = "EANDA";
 	app.meta.h["file"] = "juego";
 	app.meta.h["name"] = "Empires";
@@ -11151,6 +11151,7 @@ ZGame.prototype = $extend(zlabs_ZGameBase.prototype,{
 		new core_ZlingshotEmpires();
 		var fluidCanvasVariant = core_managers_ExperimentsManager.get_instance().getExperimentVariant("empire_fluid_canvas");
 		zlabs_debug_Logger.debug(this,"onAllInitComplete","Experiment variant for fluid canvas is " + fluidCanvasVariant);
+		rte_Amigos.empezar();
 		openfl_external_ExternalInterface.call("onGameLoaded",core_ZGlobal.player.getSeenFlag(displays_cinema_IntroCinematics.INTRO) == 0,ASAny.getPropertyOrBoundMethod(this.parameters,"zsc_autopop") != null,fluidCanvasVariant);
 		if(core_managers_AlliancesManager.isExperimentEnabled()) {
 			core_managers_AlliancesManager.get_instance().showConfirmationPopup();
@@ -214500,6 +214501,9 @@ displays_screens_neighborScreen_NeighborGrid.prototype = $extend(displays_screen
 		}
 	}
 	,createContextMenu: function(param1) {
+		if(rte_Amigos.tocar(openfl_utils_Object.__get(openfl_utils_Object.__get(param1.currentTarget,"neighborSlot"),"uid"))) {
+			return;
+		}
 		var _loc2_ = null;
 		var _loc3_ = null;
 		var _g = openfl_utils_Object.__get(openfl_utils_Object.__get(param1.currentTarget,"neighborSlot"),"uid");
@@ -214706,6 +214710,7 @@ displays_screens_neighborScreen_InviteNeighborSlot.prototype = $extend(displays_
 		if(param1) {
 			this.m_button.enable();
 			this.m_button.show();
+			rte_Amigos.conTarjeta(this);
 		} else {
 			this.get_slot().set_buttonMode(false);
 			this.get_slot().useHandCursor = false;
@@ -214918,7 +214923,7 @@ displays_screens_neighborScreen_NeighborSlot.prototype = $extend(displays_screen
 				ASAny.___set(ASAny.leer(this.get_slot(),"neighborVisitSlot_mc"),"visible",true);
 			} else {
 				var tmp;
-				if(!this.get_neverShowLabel() && core_ZGlobal.player.getNeighborVisitTime(this.m_uid) < 0) {
+				if(!this.get_neverShowLabel() && !rte_Amigos.esReal(this.m_uid) && core_ZGlobal.player.getNeighborVisitTime(this.m_uid) < 0) {
 					var d = this.m_uid;
 					tmp = Number(((d) instanceof Xml) || ((d) instanceof Array) ? rte_RteXml.texto(d) : d) > 0;
 				} else {
@@ -215111,6 +215116,9 @@ displays_screens_neighborScreen_NeighborSlot.prototype = $extend(displays_screen
 		this.set_tendEnergyIndicatorVisible(_loc2_);
 	}
 	,internalLoadImage: function(param1) {
+		if(rte_Amigos.foto(this)) {
+			return;
+		}
 		if(null != param1.snUser.picture) {
 			this.m_imageRequested = true;
 			displays_ImageLoaderFactory.CreateImageLoader(param1.snUser.picture,ASAny.leer(this.get_slot(),"profileloader_mc"),$bind(this,this.onPlayerImageLoaded));
@@ -268471,7 +268479,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 637034;
+	this.version = 812770;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -329725,6 +329733,9 @@ resources_PostLoadManager.prototype = {
 var rte_Amigos = function() { };
 $hxClasses["rte.Amigos"] = rte_Amigos;
 rte_Amigos.__name__ = "rte.Amigos";
+rte_Amigos.idDe = function(a) {
+	return Std.string(Reflect.getProperty(a,"uid"));
+};
 rte_Amigos.ordenar = function(lista,caben) {
 	var amigos = [];
 	var primero = [];
@@ -329735,7 +329746,7 @@ rte_Amigos.ordenar = function(lista,caben) {
 		if(a == null || typeof(a) == "boolean") {
 			continue;
 		}
-		if(Std.string(a.uid) == "-1") {
+		if(rte_Amigos.idDe(a) == "-1") {
 			primero.push(a);
 		} else {
 			amigos.push(a);
@@ -329756,8 +329767,228 @@ rte_Amigos.ordenar = function(lista,caben) {
 rte_Amigos.esInvitar = function(casilla) {
 	return casilla == false;
 };
+rte_Amigos.empezar = function() {
+	var w = window;
+	w.EANDA_AMIGOS = rte_Amigos.recibir;
+	w.EANDA_AVISO = rte_Pantalla.aviso;
+	w.EANDA_SONAR = function(_) {
+		try {
+			sound_ButtonSound.getButtonSound(sound_ButtonSound.DEFAULT).play(sound_ButtonSound.ON_CLICK);
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+		}
+	};
+	if(w.Amigos != null) {
+		w.Amigos.empezar();
+	}
+};
+rte_Amigos.ventana = function(vista) {
+	var a = window.Amigos;
+	if(a != null) {
+		a.abrir(vista);
+	}
+};
 rte_Amigos.invitar = function() {
-	rte_Pantalla.aviso(rte_Idioma.enEspanol() ? "Aquí podrás buscar e invitar a tus amigos cuando se active el multijugador." : "You will be able to find and invite your friends here once multiplayer is enabled.");
+	rte_Amigos.ventana("recibidas");
+};
+rte_Amigos.de = function(uid) {
+	var _g = 0;
+	var _g1 = rte_Amigos.actuales;
+	while(_g < _g1.length) {
+		var a = _g1[_g];
+		++_g;
+		if(a.uid == uid) {
+			return a;
+		}
+	}
+	return null;
+};
+rte_Amigos.tocar = function(uid) {
+	if(rte_Amigos.de(Std.string(uid)) == null) {
+		return false;
+	}
+	rte_Amigos.ventana("amigos");
+	return true;
+};
+rte_Amigos.barra = function() {
+	var b = core_ui_menuitem_FriendsBarUIItem.getFriendsBar();
+	if(((b) instanceof core_ui_menuitem_FriendsBarUIItem)) {
+		return b;
+	} else {
+		return null;
+	}
+};
+rte_Amigos.recibir = function(lista,solicitudes) {
+	rte_Amigos.pendientes = solicitudes;
+	rte_Amigos.pintarGlobo();
+	var _g = [];
+	var _g1 = 0;
+	while(_g1 < lista.length) {
+		var a = lista[_g1];
+		++_g1;
+		_g.push(Std.string(a.uid) + "|" + Std.string(a.imperio) + "|" + Std.string(a.nivel) + "|" + Std.string(a.corazon));
+	}
+	var nueva = _g.join("\n");
+	var b = rte_Amigos.barra();
+	var j = core_ZGlobal.player;
+	if(b == null || b.m_neighborGrid == null || j == null) {
+		haxe_Timer.delay(function() {
+			rte_Amigos.recibir(lista,solicitudes);
+		},2000);
+		return;
+	}
+	if(nueva != rte_Amigos.firma) {
+		rte_Amigos.firma = nueva;
+		var _g = 0;
+		var _g1 = rte_Amigos.actuales;
+		while(_g < _g1.length) {
+			var a = _g1[_g];
+			++_g;
+			rte_Amigos.quitar(j,a.uid);
+		}
+		lista.sort(function(x,y) {
+			return y.nivel - x.nivel;
+		});
+		rte_Amigos.actuales = lista;
+		var g = b.m_neighborGrid;
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = g.m_actualNeighbors;
+		while(_g1 < _g2.length) {
+			var x = _g2[_g1];
+			++_g1;
+			if(x != null && typeof(x) != "boolean" && StringTools.startsWith(rte_Amigos.idDe(x),"-")) {
+				_g.push(x);
+			}
+		}
+		var quedan = _g;
+		var _g = 0;
+		while(_g < lista.length) {
+			var a = lista[_g];
+			++_g;
+			quedan.push(rte_Amigos.poner(j,a));
+		}
+		g.m_actualNeighbors = quedan;
+		g.refreshCards();
+		b.m_neighbors = g.m_neighbors;
+		rte_Amigos.alinear(g);
+	}
+	var _g = 0;
+	while(_g < lista.length) {
+		var a = lista[_g];
+		++_g;
+		var c = a.foto;
+		var antes = rte_Amigos.fotos.h[a.uid];
+		if(c == null) {
+			var key = a.uid;
+			var _this = rte_Amigos.fotos;
+			if(Object.prototype.hasOwnProperty.call(_this.h,key)) {
+				delete(_this.h[key]);
+			}
+		} else if(antes == null || antes.de != c) {
+			var d = openfl_display_BitmapData.fromCanvas(c);
+			d.de = c;
+			rte_Amigos.fotos.h[a.uid] = d;
+		} else {
+			continue;
+		}
+		if(c == null && antes == null) {
+			continue;
+		}
+		var s = b.m_neighborGrid.getNeighborSlot(a.uid);
+		if(s != null) {
+			s.m_imageRequested = false;
+			s.loadImage();
+		}
+	}
+	b.get_displayObject().set_cacheAsBitmap(true);
+};
+rte_Amigos.alinear = function(g) {
+	g.slide(-10000,false);
+	g.slide(g.get_numCards(),false);
+	g.loadCardImages();
+};
+rte_Amigos.quitar = function(j,uid) {
+	j.m_neighbors.remove(uid);
+	var f = j.m_friends;
+	var i = f.length;
+	while(i-- > 0) if(rte_Amigos.idDe(f[i]) == uid) {
+		f.splice(i,1);
+	}
+	Reflect.deleteField(rte_reglas_Reglas.allies,uid);
+};
+rte_Amigos.poner = function(j,a) {
+	var u = new engine_classes_SocialNetworkUser(parseFloat(a.uid));
+	u.name = a.imperio;
+	u.firstName = a.imperio;
+	u.picture = null;
+	j.m_friends.push(new core_player_Player(u));
+	var tope = core_ZGlobal.gameSettings.getInt("maxVisitingEnergy");
+	var info = { uid : a.uid, resource : 0, coins : 0, xp : 0, level : a.nivel, socialXpGood : 0, socialLevelGood : a.corazon, socialXpBad : 0, socialLevelBad : 0, profilePic : null, dominanceRank : 0, tending : { actions : tope, ts : 0}};
+	var value = info;
+	j.m_neighbors.set(a.uid,value);
+	rte_reglas_Reglas.allies[a.uid] = { neighbor : true, friend : { uid : a.uid, name : a.imperio}, real : true};
+	var f = new core_player_Friend(a.uid,0,0,a.nivel,0,a.corazon,0,0,0,null,a.imperio,0);
+	f.set_tendInfo(info.tending);
+	return f;
+};
+rte_Amigos.foto = function(s) {
+	var uid = Std.string(s.get_uid());
+	if(rte_Amigos.de(uid) == null) {
+		return false;
+	}
+	var d = rte_Amigos.fotos.h[uid];
+	var m = s.get_slot();
+	var silueta = Reflect.getProperty(m,"manIcon_mc");
+	if(silueta != null) {
+		Reflect.setProperty(silueta,"visible",d == null);
+	}
+	if(d == null) {
+		return true;
+	}
+	s.m_imageRequested = true;
+	var b = new openfl_display_Bitmap(d);
+	b.smoothing = true;
+	var l = Reflect.getProperty(m,"profileloader_mc");
+	Reflect.setProperty(l,"source",b);
+	l.load();
+	return true;
+};
+rte_Amigos.esReal = function(uid) {
+	return rte_Amigos.de(Std.string(uid)) != null;
+};
+rte_Amigos.conTarjeta = function(s) {
+	rte_Amigos.tarjeta = s;
+	rte_Amigos.globo = null;
+	rte_Amigos.pintarGlobo();
+};
+rte_Amigos.pintarGlobo = function() {
+	if(rte_Amigos.tarjeta == null || rte_Amigos.tarjeta.get_slot() == null) {
+		return;
+	}
+	if(rte_Amigos.globo != null && rte_Amigos.globo.parent != null) {
+		rte_Amigos.globo.parent.removeChild(rte_Amigos.globo);
+	}
+	rte_Amigos.globo = null;
+	if(rte_Amigos.pendientes < 1) {
+		return;
+	}
+	rte_Amigos.globo = new openfl_display_Sprite();
+	var ancho = rte_Amigos.pendientes > 9 ? 26 : 20;
+	rte_Amigos.globo.get_graphics().lineStyle(2,4853000);
+	rte_Amigos.globo.get_graphics().beginFill(15601937);
+	rte_Amigos.globo.get_graphics().drawRoundRect(0,0,ancho,20,20,20);
+	var t = new openfl_text_TextField();
+	t.set_defaultTextFormat(new openfl_text_TextFormat("Arial",13,16777215,true,null,null,null,null,0));
+	t.set_width(ancho);
+	t.set_height(20);
+	t.set_selectable(false);
+	t.set_text(rte_Amigos.pendientes > 99 ? "99" : Std.string(rte_Amigos.pendientes));
+	rte_Amigos.globo.addChild(t);
+	rte_Amigos.globo.mouseEnabled = rte_Amigos.globo.mouseChildren = false;
+	rte_Amigos.globo.set_x(48 - (ancho - 20));
+	rte_Amigos.globo.set_y(2);
+	rte_Amigos.tarjeta.get_slot().addChild(rte_Amigos.globo);
 };
 var rte_Clases = function() { };
 $hxClasses["rte.Clases"] = rte_Clases;
@@ -378897,6 +379128,12 @@ resources_FontMapperLatin.FuturaStdCondExtraBdEmbed = resources_FontMapperLatin_
 resources_FontMapperLatin.FUTURA_CONDEXTBD_FONT = "FuturaStdCondExtraBdEmbed";
 resources_FontMapperLatin.fontMappings = { "CCSmash" : { "name" : "CCSmashEmbed", "embeds" : true}, "CCSmash Regular" : { "name" : "CCSmashEmbed", "embeds" : true}, "Futura Std Heavy" : { "name" : "FuturaStdHeavyEmbed", "embeds" : true}, "Futura Std Medium" : { "name" : "FuturaStdMediumEmbed", "embeds" : true}, "FuturaStd-Medium" : { "name" : "FuturaStdMediumEmbed", "embeds" : true}, "Futura Std Condensed ExtBd" : { "name" : "FuturaStdCondExtraBdEmbed", "embeds" : true}, "Futura Std Extra Bold Condensed" : { "name" : "FuturaStdCondExtraBdEmbed", "embeds" : true}, "_sans" : { "name" : "Arial", "embeds" : false}, "Arial" : { "name" : "Arial", "embeds" : false}};
 resources_PostLoadManager.__hecho_instance = false;
+rte_Amigos.actuales = [];
+rte_Amigos.fotos = new haxe_ds_StringMap();
+rte_Amigos.pendientes = 0;
+rte_Amigos.tarjeta = null;
+rte_Amigos.globo = null;
+rte_Amigos.firma = "";
 rte_Clases.alias = new haxe_ds_StringMap();
 rte_Clasico.MEMORIA = "empires_hud";
 rte_Clasico.F = 0.463;

@@ -1,0 +1,130 @@
+/* Ventana de amigos (amigos.js): medidas del dibujo entregado por el usuario, 1448 x 1086; en vertical, 900 x 1500. */
+@font-face { font-family: "Aliados"; src: url(amigos/letra.woff) format("woff"); font-style: normal; font-weight: 800; }
+@font-face { font-family: "Aliados"; src: url(amigos/letra_i.woff) format("woff"); font-style: italic; font-weight: 800; }
+#amigos { position: fixed; inset: 0; z-index: 12; background: rgba(20,12,4,.55); font-family: "Aliados", "Open Sans", Roboto, Arial, sans-serif; font-weight: 800; color: #3f1510; touch-action: none; overflow: hidden; }
+#amigos .v { position: absolute; width: 1448px; height: 1086px; }
+#amigos .v > *, #amigos .p { position: absolute; box-sizing: border-box; }
+#amigos .n { border-style: solid; border-color: transparent; border-image-repeat: stretch; }
+#amigos .marco { left: 57px; top: 51px; width: 1322px; height: 994px; border-width: 40px; border-image: url(amigos/marco.webp) 40 fill; }
+#amigos .panel { left: 90px; top: 256px; width: 1252px; height: 654px; border-width: 24px; border-image: url(amigos/panel.webp) 24 fill; }
+#amigos .lista { left: 300px; top: 533px; width: 1038px; height: 368px; border-width: 12px; border-image: url(amigos/lista.webp) 12 fill; }
+#amigos .manos { left: 104px; top: 70px; width: 218px; height: 184px; background: url(amigos/manos.webp) center/100% 100%; }
+#amigos button { border: 0; padding: 0; margin: 0; background: none; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#amigos button:active:not(:disabled) { transform: translateY(2px); filter: brightness(.88); }
+@media (hover: hover) { #amigos button:hover:not(:disabled):not(:active) { filter: brightness(1.08); } }
+#amigos button:disabled { filter: grayscale(1) brightness(.92); cursor: default; }
+#amigos .titulo { left: 330px; top: 4px; width: 776px; height: 84px; display: flex; align-items: center; justify-content: center; font-style: italic; font-size: 66px; line-height: 84px; white-space: nowrap; letter-spacing: -1px; }
+#amigos .titulo span { position: absolute; padding: 0 14px; }
+#amigos .titulo span:nth-child(1) { color: #43180d; -webkit-text-stroke: 22px #43180d; top: 3px; paint-order: stroke fill; -webkit-text-stroke-linejoin: round; stroke-linejoin: round; }
+#amigos .titulo span:nth-child(2) { color: #fff; -webkit-text-stroke: 17px #fff; paint-order: stroke fill; stroke-linejoin: round; }
+#amigos .titulo span:nth-child(3) { color: #43180d; -webkit-text-stroke: 9px #43180d; paint-order: stroke fill; stroke-linejoin: round; }
+#amigos .titulo span:nth-child(4) { background: linear-gradient(#ffd02a 18%, #ffb400 48%, #ee8a00 82%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#amigos .cerrar { left: 1298px; top: 22px; width: 87px; height: 83px; background: url(amigos/cerrar.webp) center/100% 100%; }
+#amigos .izq { left: 21px; top: 494px; width: 72px; height: 83px; background: url(amigos/izq.webp) center/100% 100%; }
+#amigos .der { left: 1343px; top: 494px; width: 73px; height: 83px; background: url(amigos/der.webp) center/100% 100%; }
+#amigos .lema { left: 326px; top: 108px; width: 980px; height: 76px; font-size: 31px; line-height: 37px; display: flex; align-items: center; }
+#amigos .barra { left: 411px; top: 198px; width: 616px; height: 66px; border-width: 0 36px; border-image: url(amigos/barra.webp) 0 36 fill; }
+#amigos .t { color: #fff; -webkit-text-stroke: 7px #2a1a14; paint-order: stroke fill; stroke-linejoin: round; }
+#amigos .barra span { position: absolute; inset: 0 -36px; display: flex; align-items: center; justify-content: center; font-size: 34px; padding-bottom: 4px; }
+#amigos .retrato { left: 121px; top: 271px; width: 158px; height: 155px; background: url(amigos/retrato.webp) center/100% 100%; }
+#amigos .retrato canvas { position: absolute; left: 17px; top: 17px; width: 124px; height: 121px; border-radius: 6px; }
+#amigos .b { border-width: 0 40px; display: flex; align-items: center; justify-content: center; }
+#amigos .b > span { margin: 0 -34px; display: flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; font-style: italic; color: #fff; -webkit-text-stroke: 8px #1d1511; paint-order: stroke fill; stroke-linejoin: round; padding-bottom: 5px; }
+#amigos .b img, #amigos .tab img { flex: none; }
+#amigos .chico { border-width: 0 14px; border-image: url(amigos/b_chico.webp) 0 14 fill !important; }
+#amigos .chico > span { margin: 0 -8px; font-size: 25px; line-height: 25px; gap: 8px; -webkit-text-stroke-width: 7px; }
+#amigos .naranja { border-image: url(amigos/b_naranja.webp) 0 19 fill; border-width: 0 19px; }
+#amigos .naranja > span { margin: 0 -14px; }
+#amigos .verde { border-image: url(amigos/b_verde.webp) 0 40 fill; }
+#amigos .rojo { border-image: url(amigos/b_rojo.webp) 0 40 fill; }
+#amigos .foto { left: 101px; top: 432px; width: 200px; height: 70px; }
+#amigos .foto > span { white-space: normal; text-align: center; }
+#amigos .rotulo { left: 104px; top: 528px; width: 188px; height: 42px; font-size: 34px; line-height: 42px; text-align: center; }
+#amigos .campo { border-width: 0 18px; border-image: url(amigos/campo.webp) 0 18 fill; }
+#amigos .codigo { left: 104px; top: 578px; width: 187px; height: 55px; }
+#amigos .codigo span { position: absolute; inset: 0 -18px; display: flex; align-items: center; justify-content: center; font-size: 31px; -webkit-user-select: text; user-select: text; }
+#amigos .copiar { left: 121px; top: 644px; width: 159px; height: 62px; }
+#amigos .copiar > span { font-size: 28px; }
+#amigos .pide { left: 340px; top: 272px; width: 950px; height: 38px; font-size: 29px; line-height: 38px; text-align: center; }
+#amigos .buscador { left: 364px; top: 312px; width: 704px; height: 56px; }
+#amigos .buscador img { position: absolute; left: 2px; top: 8px; }
+#amigos input[type=text] { position: absolute; left: 56px; right: -8px; top: 3px; bottom: 5px; width: calc(100% - 48px); border: 0; outline: 0; padding: 0; margin: 0; background: none; color: #3f1510; font: 700 27px "Open Sans", Roboto, Arial, sans-serif; -webkit-user-select: text; user-select: text; touch-action: auto; }
+#amigos input::placeholder { color: #77706b; font-style: italic; font-weight: 400; opacity: 1; }
+#amigos .buscar { left: 1094px; top: 311px; width: 189px; height: 62px; }
+#amigos .buscar > span { font-size: 30px; }
+#amigos .whats { left: 517px; top: 376px; width: 581px; height: 78px; border-width: 0 40px 0 36px; border-image: url(amigos/b_whats.webp) 0 40 0 36 fill; }
+#amigos .whats > span { font-size: 37px; gap: 20px; }
+#amigos .tabs { left: 327px; top: 464px; width: 982px; height: 71px; display: flex; gap: 7px; }
+#amigos .tab { position: relative; flex: 1 1 0; min-width: 0; height: 71px; border-width: 0 44px; border-image: url(amigos/t_no.webp) 0 24 0 44 fill; }
+#amigos .tab.si { border-image: url(amigos/t_si.webp) 0 44 fill; }
+#amigos .tab > span { position: absolute; inset: 0 -40px; display: flex; align-items: center; justify-content: center; gap: 16px; font-style: italic; font-size: 32px; white-space: nowrap; color: #fff; -webkit-text-stroke: 8px #1d1511; paint-order: stroke fill; stroke-linejoin: round; }
+#amigos .tabs.tres .tab > span { font-size: 26px; gap: 8px; -webkit-text-stroke-width: 7px; }
+#amigos .tabs.tres .tab img { height: 34px; }
+#amigos .tab.si > span { letter-spacing: 0; }
+#amigos .tab i { position: relative; font-style: normal; display: inline-flex; }
+#amigos .tab i b { position: absolute; right: -14px; top: -16px; min-width: 24px; height: 33px; padding: 0 5px; border-radius: 17px; background: #ee1111; box-shadow: 0 0 0 3px #4a0d08; color: #fff; -webkit-text-stroke: 0; font-size: 23px; line-height: 32px; text-align: center; }
+#amigos .cartas { left: 311px; top: 544px; width: 1018px; height: 348px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 5px 8px; }
+#amigos .carta { position: relative; min-width: 0; border-width: 14px; border-image: url(amigos/carta.webp) 14 fill; text-align: left; cursor: pointer; }
+#amigos .carta.quieta { cursor: default; }
+#amigos .carta .cara { position: absolute; left: 0; top: -4px; width: 94px; height: 92px; border-radius: 12px; border: 3px solid #1b2c49; overflow: hidden; background: url(amigos/retrato.webp) -13px -15px/118px 118px; box-sizing: border-box; }
+#amigos .carta canvas { width: 100%; height: 100%; display: block; }
+#amigos .carta svg { position: absolute; width: 56px; height: 52px; top: 45px; overflow: visible; }
+#amigos .carta svg.e { left: -10px; } #amigos .carta svg.c { left: 50px; }
+#amigos .carta svg text { font: 800 22px Aliados, sans-serif; text-anchor: middle; }
+#amigos .carta .nombre { position: absolute; left: 108px; right: 44px; top: -2px; max-height: 60px; overflow: hidden; font-size: 28px; line-height: 30px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+#amigos .carta .quien { position: absolute; left: 112px; right: 0; bottom: -4px; font: 700 20px/24px "Open Sans", Roboto, Arial, sans-serif; color: #7a5138; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#amigos .casilla { position: absolute; right: -3px; top: -1px; width: 38px; height: 37px; background: url(amigos/casilla.webp) center/100% 100%; }
+#amigos .casilla.si::after { content: ""; position: absolute; left: 9px; top: 0; width: 13px; height: 24px; border: solid #2f8a00; border-width: 0 7px 7px 0; transform: rotate(40deg) skew(4deg); }
+#amigos .nada { left: 330px; top: 560px; width: 980px; height: 310px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 32px; line-height: 42px; white-space: pre-line; color: #6d4430; }
+#amigos .pie { left: 92px; top: 923px; width: 1251px; height: 91px; display: flex; gap: 11px; }
+#amigos .pie .b { flex: 429 1 0; min-width: 0; }
+#amigos .pie .b.naranja { flex: 406 1 0; position: relative; }
+#amigos .pie .b > span { font-size: 46px; }
+#amigos .pie .b.largo > span { font-size: 38px; }
+#amigos .pie .casilla { position: static; width: 62px; height: 62px; background-image: url(amigos/casilla_g.webp); margin-right: 22px; position: relative; -webkit-text-stroke: 0; }
+#amigos .pie .casilla.si::after { left: 18px; top: 4px; width: 19px; height: 37px; border-width: 0 10px 10px 0; }
+#amigos .aviso { left: 50%; top: 838px; transform: translateX(-50%); max-width: 1000px; padding: 12px 28px; border-radius: 16px; background: rgba(38,19,10,.94); color: #fff; font: 700 27px/34px "Open Sans", Roboto, Arial, sans-serif; text-align: center; pointer-events: none; opacity: 0; transition: opacity .2s; }
+#amigos .aviso.si { opacity: 1; }
+#amigos .espera { left: 0; top: 0; width: 100%; height: 100%; cursor: progress; }
+#amigos .cuadro { left: 0; top: 0; width: 100%; height: 100%; background: rgba(20,12,4,.55); display: flex; align-items: center; justify-content: center; }
+#amigos .cuadro > div { width: 700px; border-width: 40px; border-image: url(amigos/marco.webp) 40 fill; padding: 6px 14px; text-align: center; font-size: 31px; line-height: 40px; }
+#amigos .cuadro canvas { width: 200px; height: 200px; border-radius: 16px; border: 5px solid #43180d; display: block; margin: 0 auto 18px; }
+#amigos .cuadro label { display: flex; align-items: center; gap: 16px; text-align: left; font: 700 25px/32px "Open Sans", Roboto, Arial, sans-serif; cursor: pointer; margin-top: 8px; }
+#amigos .cuadro .casilla { position: relative; right: 0; top: 0; flex: none; }
+#amigos .cuadro .dos { display: flex; gap: 14px; margin-top: 24px; }
+#amigos .cuadro .dos .b { flex: 1; height: 91px; }
+#amigos .cuadro .dos .b > span { font-size: 36px; }
+/* Telefono en vertical: las mismas piezas, acomodadas a lo alto. */
+#amigos .alto { width: 900px; height: 1500px; }
+#amigos .alto .marco { left: 20px; top: 51px; width: 860px; height: 1430px; }
+#amigos .alto .titulo { left: 30px; width: 740px; font-size: 58px; }
+#amigos .alto .cerrar { left: 792px; top: 14px; }
+#amigos .alto .manos { left: 62px; top: 100px; width: 178px; height: 150px; }
+#amigos .alto .lema { left: 250px; top: 100px; width: 590px; height: 120px; font-size: 31px; }
+#amigos .alto .barra { left: 250px; top: 218px; width: 560px; }
+#amigos .alto .panel { left: 46px; top: 272px; width: 808px; height: 1072px; }
+#amigos .alto .retrato { left: 84px; top: 296px; }
+#amigos .alto .foto { left: 63px; top: 456px; }
+#amigos .alto .rotulo { left: 290px; top: 522px; width: 170px; text-align: right; font-size: 32px; }
+#amigos .alto .codigo { left: 472px; top: 515px; width: 186px; }
+#amigos .alto .copiar { left: 668px; top: 512px; width: 166px; }
+#amigos .alto .pide { left: 280px; top: 290px; width: 560px; font-size: 27px; }
+#amigos .alto .buscador { left: 284px; top: 334px; width: 390px; }
+#amigos .alto .buscar { left: 682px; top: 331px; width: 156px; }
+#amigos .alto .buscar > span { font-size: 26px; }
+#amigos .alto .whats { left: 284px; top: 412px; width: 554px; }
+#amigos .alto .tabs { left: 72px; top: 602px; width: 756px; }
+#amigos .alto .tab > span { font-size: 25px; gap: 8px; -webkit-text-stroke-width: 7px; }
+#amigos .alto .tab img { height: 34px; }
+#amigos .alto .tabs.tres .tab > span { font-size: 22px; white-space: normal; line-height: 24px; text-align: center; }
+#amigos .alto .lista { left: 58px; top: 671px; width: 784px; height: 656px; }
+#amigos .alto .cartas { left: 74px; top: 683px; width: 752px; height: 632px; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(5, 1fr); }
+#amigos .alto .nada { left: 80px; top: 700px; width: 740px; height: 580px; }
+#amigos .alto .izq { left: 0; top: 954px; width: 64px; height: 74px; } #amigos .alto .der { left: 836px; top: 954px; width: 64px; height: 74px; }
+#amigos .alto .pie { left: 46px; top: 1360px; width: 808px; gap: 8px; }
+#amigos .alto .pie .b > span { font-size: 36px; }
+#amigos .alto .pie .b.naranja > span { font-size: 31px; }
+#amigos .alto .pie .b.largo > span { font-size: 29px; }
+#amigos .alto .pie .casilla { width: 48px; height: 48px; margin-right: 8px; }
+#amigos .alto .pie .casilla.si::after { left: 13px; top: 2px; width: 14px; height: 29px; border-width: 0 8px 8px 0; }
+#amigos .alto .aviso { top: 1240px; width: max-content; max-width: 780px; }
