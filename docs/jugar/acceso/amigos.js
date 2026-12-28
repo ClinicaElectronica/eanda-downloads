@@ -10,7 +10,7 @@
 var Amigos = (function() {
 	var ARTE = './acceso/amigos/', TOPE = 205, SITIO = 'https://eanda-strategy-commons.lovable.app';
 	var raiz = null, v = null, alto = false, vista = 'recibidas', pagina = 0, elegidos = {}, ocupado = false, avisoReloj = 0, texto = '';
-	var datos = { amigos: [], recibidas: [], enviadas: [] }, hallados = [], fotos = {}, bajando = {}, miFoto, visible = null, leido = false, falla = '', turno = 0;
+	var datos = { amigos: [], recibidas: [], enviadas: [] }, buzon = { pedidos: [], enviados: [] }, isla = null, hallados = [], fotos = {}, bajando = {}, miFoto, visible = null, leido = false, falla = '', turno = 0;
 	var ES = { titulo: 'Añade aliados a tu imperio', lema: '¡Estamos juntos en esto! ¡Con más vecinos desbloquearás edificios nuevos y recibirás más regalos!' };
 
 	function es() { return !!window.EANDA_IDIOMA; }
@@ -49,6 +49,11 @@ var Amigos = (function() {
 		NEIGHBOR_REQUEST_NOT_PENDING: ['La solicitud ya no está pendiente.', 'The request is no longer pending.'],
 		SELF_NEIGHBOR_NOT_ALLOWED: ['Ese es tu propio código.', 'That is your own code.'],
 		RATE_LIMITED: ['Muchas acciones seguidas. Espera un minuto.', 'Too many actions in a row. Wait a minute.'],
+		NO_ES_AMIGO: ['Ya no son amigos.', 'You are no longer friends.'],
+		SIN_ISLA: ['Tu amigo todavía no tiene una isla en esta versión del juego.', 'Your friend does not have an island in this version of the game yet.'],
+		EDIFICIO_NO_GUARDADO: ['El edificio todavía no está guardado. Intenta de nuevo en un momento.', 'The building is not saved yet. Try again in a moment.'],
+		LIMITE_PIEZA: ['Ya pediste 5 veces esta pieza. Espera 4 horas.', 'You already asked for this part 5 times. Wait 4 hours.'],
+		PEDIDO_NO_PENDIENTE: ['La solicitud ya no está pendiente.', 'The request is no longer pending.'],
 		INVALID_AVATAR: ['El servidor no aceptó esa foto.', 'The server did not accept that photo.']
 	};
 	async function pedir(nombre, args) {
@@ -68,12 +73,18 @@ var Amigos = (function() {
 		if (de != turno) return r;
 		if (r.ok && r.datos) {
 			var habia = leido ? datos.recibidas.length : 0;
-			datos = { amigos: lista(r.datos.amigos), recibidas: lista(r.datos.recibidas), enviadas: lista(r.datos.enviadas) };
+			var b = await Nube.rpc('empires_buzon');
+			if (de != turno || !Nube.activa()) return r;
+			if (b.ok && b.datos) buzon = { pedidos: lista(b.datos.pedidos), enviados: lista(b.datos.enviados) };
+			datos = { amigos: lista(r.datos.amigos), recibidas: lista(r.datos.recibidas).concat(buzon.pedidos), enviadas: lista(r.datos.enviadas).concat(buzon.enviados) };
+			// Un mismo amigo puede tener varias solicitudes: cada tarjeta lleva su propia clave.
+			datos.recibidas.concat(datos.enviadas).forEach(function(e) { e.clave = e.pedido || e.solicitud; });
 			leido = true; falla = '';
 			avisar();
 			var n = datos.recibidas.length;
-			if (!raiz && n > habia && window.EANDA_AVISO) window.EANDA_AVISO(n == 1 ? t('Tienes una solicitud de amistad.', 'You have a friend request.') : t('Tienes ' + n + ' solicitudes de amistad.', 'You have ' + n + ' friend requests.'));
+			if (!raiz && n > habia && window.EANDA_AVISO) window.EANDA_AVISO(n == 1 ? t('Tienes una solicitud de un jugador.', 'You have a request from a player.') : t('Tienes ' + n + ' solicitudes de otros jugadores.', 'You have ' + n + ' requests from other players.'));
 			traerFotos();
+			if (b.ok && b.datos) entregar(b.datos);
 		} else falla = r.mensaje;
 		pintarLista();
 		return r;
@@ -95,7 +106,7 @@ var Amigos = (function() {
 	async function traerFotos() {
 		if (bajando.va) return;
 		bajando.va = true;
-		var todos = datos.amigos.map(function(e) { return ['eanda_avatar_get', e]; }).concat(datos.recibidas.concat(datos.enviadas).map(function(e) { return ['eanda_pending_avatar_get', e]; }));
+		var todos = datos.amigos.map(function(e) { return ['eanda_avatar_get', e]; }).concat(datos.recibidas.concat(datos.enviadas).filter(function(e) { return !e.pedido; }).map(function(e) { return ['eanda_pending_avatar_get', e]; }));
 		for (var i = 0; i < todos.length; i++) {
 			var e = todos[i][1], f = fotos[e.id];
 			if (!e.foto) { delete fotos[e.id]; continue; }
@@ -192,18 +203,21 @@ var Amigos = (function() {
 		return trabajar(async function() {
 			var bien = 0, mal = '';
 			for (var i = 0; i < a.length; i++) {
-				if (funcion == 'accept_neighbor' && datos.amigos.length + bien >= TOPE) { mal = t('Llegaste al máximo de ' + TOPE + ' amigos.', 'You reached the limit of ' + TOPE + ' friends.'); break; }
-				var r = await pedir(funcion, args(a[i]));
-				if (r.ok && r.datos !== false && r.datos !== null) { bien++; delete elegidos[a[i].id]; if (vista == 'busqueda') a[i].relacion = 'outgoing'; }
+				if (funcion == 'accept_neighbor' && !a[i].pedido && datos.amigos.length + bien >= TOPE) { mal = t('Llegaste al máximo de ' + TOPE + ' amigos.', 'You reached the limit of ' + TOPE + ' friends.'); break; }
+				var f = args(a[i]), r = await pedir(f.funcion || funcion, f.funcion ? f.args : f);
+				if (r.ok && r.datos !== false && r.datos !== null) { bien++; delete elegidos[llave(a[i])]; if (vista == 'busqueda') a[i].relacion = 'outgoing'; }
 				else { mal = r.mensaje || t('La solicitud ya no está pendiente.', 'The request is no longer pending.'); if (r.limite || r.red || r.sesion) break; }
 			}
 			await leer();
 			decir((bien ? (bien == 1 ? una : varias.replace('#', bien)) : '') + (mal ? (bien ? ' ' : '') + mal : ''), mal ? 5000 : 0);
 		});
 	}
-	function aceptar() { hacer('accept_neighbor', function(e) { return { _invitation_id: e.solicitud }; }, t('Amigo agregado.', 'Friend added.'), t('# amigos agregados.', '# friends added.')); }
-	function denegar() { hacer('empires_amigos_denegar', function(e) { return { _solicitud: e.solicitud }; }, t('Solicitud denegada.', 'Request denied.'), t('# solicitudes denegadas.', '# requests denied.')); }
-	function cancelar() { hacer('eanda_neighbor_cancel_355b', function(e) { return { _invitation_id: e.solicitud }; }, t('Solicitud cancelada.', 'Request cancelled.'), t('# solicitudes canceladas.', '# requests cancelled.')); }
+	/** Los pedidos de personal y piezas se contestan con otra funcion que las solicitudes de amistad. **/
+	function contestar(respuesta, amistad) { return function(e) { return e.pedido ? { funcion: 'empires_responder', args: { _pedido: e.pedido, _respuesta: respuesta } } : amistad(e); }; }
+	function soloAmistad(a) { return a.every(function(e) { return !e.pedido; }); }
+	function aceptar() { var s = soloAmistad(marcados()); hacer('accept_neighbor', contestar('aceptado', function(e) { return { _invitation_id: e.solicitud }; }), s ? t('Amigo agregado.', 'Friend added.') : t('Solicitud aceptada.', 'Request accepted.'), s ? t('# amigos agregados.', '# friends added.') : t('# solicitudes aceptadas.', '# requests accepted.')); }
+	function denegar() { hacer('empires_amigos_denegar', contestar('denegado', function(e) { return { _solicitud: e.solicitud }; }), t('Solicitud denegada.', 'Request denied.'), t('# solicitudes denegadas.', '# requests denied.')); }
+	function cancelar() { hacer('eanda_neighbor_cancel_355b', contestar('cancelado', function(e) { return { _invitation_id: e.solicitud }; }), t('Solicitud cancelada.', 'Request cancelled.'), t('# solicitudes canceladas.', '# requests cancelled.')); }
 	function solicitar() { hacer('request_neighbor', function(e) { return { _recipient_id: e.id }; }, t('Solicitud enviada.', 'Request sent.'), t('# solicitudes enviadas.', '# requests sent.')); }
 	function eliminar() {
 		var a = marcados();
@@ -245,8 +259,9 @@ var Amigos = (function() {
 	// ---------- ventana ----------
 	function imperio(e) { return e.imperio || t('Imperio sin nombre', 'Unnamed empire'); }
 	function filas() { return vista == 'busqueda' ? hallados : datos[vista]; }
+	function llave(e) { return e.clave || e.id; }
 	function sePuede(e) { return vista != 'busqueda' || e.relacion == 'none'; }
-	function marcados() { return filas().filter(function(e) { return elegidos[e.id] && sePuede(e); }); }
+	function marcados() { return filas().filter(function(e) { return elegidos[llave(e)] && sePuede(e); }); }
 	function porPagina() { return alto ? 10 : 9; }
 	function ir(a) { vista = a; pagina = 0; elegidos = {}; pintarLista(); }
 
@@ -332,6 +347,13 @@ var Amigos = (function() {
 		b.setAttribute('aria-pressed', String(vista == clave));
 		b.onclick = function() { if (vista != clave) { sonar('clic'); ir(clave); } };
 	}
+	/** Que pide cada tarjeta. En las enviadas se dice lo mismo desde el otro lado. **/
+	function motivo(e) {
+		var n = window.EANDA_NOMBRE ? window.EANDA_NOMBRE(e.nombre_objeto) : e.nombre_objeto, mia = vista == 'enviadas';
+		if (e.clase == 'pieza') return (mia ? t('Pediste: ', 'You asked for: ') : t('Pide: ', 'Asks for: ')) + n;
+		if (e.clase == 'oferta') return (mia ? t('Te ofreciste para ', 'You applied to ') : t('Quiere trabajar en ', 'Wants to work at ')) + n;
+		return (mia ? t('Personal para ', 'Staff for ') : t('Pide personal: ', 'Needs staff: ')) + n;
+	}
 	var ESTRELLA = '<svg class="e" viewBox="0 0 56 52"><path d="M28 2 35.5 18.5 54 20.5 40.5 33 44.5 50.5 28 41.5 11.5 50.5 15.500 33 2 20.5 20.5 18.5Z" fill="#25d3f2" stroke="#173b46" stroke-width="6" stroke-linejoin="round"/><path d="M28 2 35.5 18.5 54 20.5 40.5 33 44.5 50.5 28 41.5 11.5 50.5 15.500 33 2 20.5 20.5 18.5Z" fill="#25d3f2" stroke="#d9c07a" stroke-width="2.600" stroke-linejoin="round"/><path d="M28 7 33.500 21 48 22.500 28 26 9 22.500 22.500 21Z" fill="#8ff3ff"/><text x="28" y="37" fill="#0d1b20">';
 	var CORAZON = '<svg class="c" viewBox="0 0 56 52"><path d="M28 49C4 32 1 20 5 11 10 1 23 2 28 12 33 2 46 1 51 11 55 20 52 32 28 49Z" fill="#ee1b1b" stroke="#4a160c" stroke-width="6" stroke-linejoin="round"/><path d="M28 49C4 32 1 20 5 11 10 1 23 2 28 12 33 2 46 1 51 11 55 20 52 32 28 49Z" fill="#ee1b1b" stroke="#d0a04a" stroke-width="2.600"/><path d="M9 15C11 7 20 7 24 13 17 11 12 14 9 20Z" fill="#ff8a7d"/><text x="28" y="35" fill="#fff">';
 	function insignia(p, valor) { return p + (valor > 0 ? Math.min(999, valor | 0) : '–') + '</text></svg>'; }
@@ -347,17 +369,17 @@ var Amigos = (function() {
 		pestana(tabs, 'enviadas', tres ? t('Enviadas', 'Sent') : t('Solicitudes enviadas', 'Requests sent'), 'i_envia');
 		if (tres) pestana(tabs, vista, vista == 'amigos' ? t('Mis amigos', 'My friends') : t('Resultados', 'Results'), vista == 'amigos' ? '' : 'i_busca');
 		f.slice(pagina * n, pagina * n + n).forEach(function(e) {
-			var libre = sePuede(e), b = crear('button', 'n carta' + (libre ? '' : ' quieta'), null, cartas), foto = fotos[e.id] && fotos[e.id].c;
+			var libre = sePuede(e), b = crear('button', 'n carta' + (libre ? '' : ' quieta') + (e.pedido ? ' pedido' : ''), null, cartas), foto = fotos[e.id] && fotos[e.id].c;
 			b.type = 'button';
 			var cara = crear('div', 'cara', null, b);
 			if (foto) cara.append(copia(foto));
 			b.insertAdjacentHTML('beforeend', insignia(ESTRELLA, e.nivel) + insignia(CORAZON, e.corazon));
 			crear('div', 'nombre', imperio(e), b);
-			crear('div', 'quien', libre ? e.nombre : e.relacion == 'neighbor' ? t('Ya es tu amigo', 'Already your friend') : e.relacion == 'outgoing' ? t('Solicitud enviada', 'Request sent') : t('Te envió solicitud', 'Sent you a request'), b);
+			crear('div', 'quien' + (e.pedido ? ' que' : ''), libre ? e.pedido ? motivo(e) : e.nombre : e.relacion == 'neighbor' ? t('Ya es tu amigo', 'Already your friend') : e.relacion == 'outgoing' ? t('Solicitud enviada', 'Request sent') : t('Te envió solicitud', 'Sent you a request'), b);
 			if (!libre) { b.onclick = function() { if (e.relacion == 'incoming') { sonar('clic'); ir('recibidas'); } }; return; }
-			var c = crear('span', 'casilla' + (elegidos[e.id] ? ' si' : ''), null, b);
-			b.setAttribute('aria-pressed', String(!!elegidos[e.id]));
-			b.onclick = function() { sonar('clic'); if (elegidos[e.id]) delete elegidos[e.id]; else elegidos[e.id] = true; pintarLista(); };
+			var c = crear('span', 'casilla' + (elegidos[llave(e)] ? ' si' : ''), null, b);
+			b.setAttribute('aria-pressed', String(!!elegidos[llave(e)]));
+			b.onclick = function() { sonar('clic'); if (elegidos[llave(e)]) delete elegidos[llave(e)]; else elegidos[llave(e)] = true; pintarLista(); };
 		});
 		var vacio = v.querySelector('.nada');
 		vacio.style.display = f.length ? 'none' : '';
@@ -366,7 +388,7 @@ var Amigos = (function() {
 		v.querySelector('.izq').disabled = pagina == 0; v.querySelector('.der').disabled = pagina == paginas - 1;
 		// Botones de abajo segun la pestana.
 		var libres = f.filter(sePuede), m = marcados().length, todo = libres.length > 0 && m == libres.length;
-		var b = boton('b n naranja', t('Elegir todo', 'Select all'), pie, function() { elegidos = {}; if (!todo) libres.forEach(function(e) { elegidos[e.id] = true; }); pintarLista(); });
+		var b = boton('b n naranja', t('Elegir todo', 'Select all'), pie, function() { elegidos = {}; if (!todo) libres.forEach(function(e) { elegidos[llave(e)] = true; }); pintarLista(); });
 		b.firstChild.prepend(crear('span', 'casilla' + (todo ? ' si' : ''))); b.disabled = !libres.length;
 		function accion(clase, letras, f, largo) { var x = boton('b n ' + clase + (largo ? ' largo' : ''), letras, pie, f); x.disabled = !m; }
 		if (vista == 'recibidas') { accion('verde', t('Aceptar', 'Accept'), aceptar); accion('rojo', t('Denegar', 'Deny'), denegar); }
@@ -388,11 +410,71 @@ var Amigos = (function() {
 		boton('b n verde', t('Iniciar sesión', 'Sign in'), d, function() { if (window.EANDA_GUARDAR) window.EANDA_GUARDAR(); location.reload(); });
 	}
 
+	// ---------- visitas, ayudas, personal y piezas ----------
+	function dueno(uid) { return datos.amigos.filter(function(e) { return numero(e.id) == uid; })[0] || null; }
+	/** Isla de un amigo. Devuelve null si no se pudo; el aviso ya se mostro. **/
+	async function visitar(uid) {
+		var e = dueno(uid), r = e && await pedir('empires_visita', { _jugador: e.id });
+		if (!r || !r.ok || !r.datos || !r.datos.partida || !r.datos.partida.objects) { avisoJuego(r && r.mensaje || t('No se pudo abrir la isla de tu amigo.', "Your friend's island could not be opened.")); return null; }
+		var p = Nube._desdoblar({ partida: r.datos.partida, comun: r.datos.comun || [] }), yoUid = numero(yo().id);
+		// En la isla del amigo yo aparezco con mi numero; dentro de mi juego soy el jugador 1.
+		p.objects.forEach(function(o) { if (Array.isArray(o.crewInfo)) o.crewInfo = o.crewInfo.map(function(c) { return String(c) == yoUid ? '1' : String(c) == '1' ? uid : c; }); });
+		p.ayudas = r.datos.ayudas;
+		return p;
+	}
+	async function ayudar(uid, objeto, tipo) {
+		var e = dueno(uid), clave = crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, function(c) { return (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16); });
+		if (!e) return;
+		for (var i = 0; i < 3; i++) {
+			var r = await pedir('empires_ayudar', { _jugador: e.id, _objeto: objeto, _tipo: tipo, _clave: clave });
+			if (r.ok) { if (r.datos && r.datos.aceptada === false) avisoJuego({ LIMITE: t('Ya usaste tus 5 ayudas de hoy con este amigo.', 'You already used your 5 helps for today with this friend.'), YA_AYUDADO: t('Ya ayudaste en ese edificio hoy.', 'You already helped with that building today.') }[r.datos.motivo] || t('Tu amigo cambió ese edificio. La ayuda no se envió.', 'Your friend changed that building. The help was not sent.')); return; }
+			if (!r.red && r.estado != 429 && r.estado < 500) break;
+			await new Promise(function(f) { setTimeout(f, 3000 * (i + 1)); });
+		}
+		avisoJuego(r.mensaje);
+	}
+	/** El servidor comprueba el edificio en la partida guardada: primero se guarda. **/
+	async function guardarYa() {
+		if (window.EANDA_GUARDAR) window.EANDA_GUARDAR();
+		for (var i = 0; i < 8; i++) { var r = await Nube.subir(); if (r && r.ok) return true; if (r === null && !Nube.pendiente()) return true; await new Promise(function(f) { setTimeout(f, 700); }); }
+		return false;
+	}
+	async function solicitarA(uids, clase, objeto, nombre) {
+		var ids = uids.map(dueno).filter(Boolean).map(function(e) { return e.id; });
+		if (!ids.length) return;
+		if (clase == 'personal') await guardarYa();
+		var r = await pedir('empires_pedir', { _para: ids, _clase: clase, _objeto: objeto, _nombre: nombre });
+		if (!r.ok) return avisoJuego(r.mensaje);
+		var n = r.datos.enviados;
+		avisoJuego(!n ? t('Ya se lo habías pedido. Espera su respuesta.', 'You already asked. Wait for an answer.') : n == 1 ? t('Solicitud enviada. Te avisaremos cuando la acepten.', 'Request sent. You will be notified when it is accepted.') : t(n + ' solicitudes enviadas. Te avisaremos cuando las acepten.', n + ' requests sent. You will be notified when they are accepted.'));
+		leer();
+	}
+	function avisoJuego(m) { if (raiz) decir(m, 5000); else if (window.EANDA_AVISO) window.EANDA_AVISO(m); }
+	var entregando = false;
+	/** El juego aplica lo recibido y guarda un recibo; el servidor lo da por entregado cuando ve ese recibo en la partida. **/
+	async function entregar(b) {
+		if (entregando || !window.EANDA_ENTREGA) return;
+		entregando = true;
+		try {
+			var uid = function(x) { return Object.assign({}, x, { uid: numero(x.de || x.amigo) }); };
+			var ids = window.EANDA_ENTREGA((b.ayudas || []).map(uid), (b.entregas || []).map(uid));
+			// La isla o la lista de amigos todavia se estan armando.
+			if (!ids) { entregando = false; setTimeout(function() { entregar(b); }, 3000); return; }
+			if (ids.length && await guardarYa()) {
+				var r = await Nube.rpc('empires_recibido', { _ids: ids });
+				if (r.ok && r.datos && r.datos.listos && window.EANDA_RECIBIDO) window.EANDA_RECIBIDO(r.datos.listos);
+			}
+		} catch (e) { console.error(e); }
+		entregando = false;
+	}
+
 	// ---------- hacia el juego ----------
+	/** La foto como direccion, para las ventanas del juego que piden una. **/
+	function imagen(id) { var f = fotos[id]; if (!f || !f.c) return null; if (!f.url) f.url = f.c.toDataURL('image/png'); return f.url; }
 	/** La barra de amigos y el numero de solicitudes en la tarjeta de invitar. **/
 	function avisar() {
 		if (!window.EANDA_AMIGOS) return;
-		window.EANDA_AMIGOS(datos.amigos.map(function(e) { return { uid: numero(e.id), nombre: e.nombre || imperio(e), imperio: imperio(e), nivel: e.nivel | 0 || 1, corazon: e.corazon | 0, foto: fotos[e.id] && fotos[e.id].c || null }; }), datos.recibidas.length);
+		window.EANDA_AMIGOS(datos.amigos.map(function(e) { return { uid: numero(e.id), nombre: e.nombre || imperio(e), imperio: imperio(e), nivel: e.nivel | 0 || 1, corazon: e.corazon | 0, imagen: imagen(e.id), foto: fotos[e.id] && fotos[e.id].c || null }; }), datos.recibidas.length);
 	}
 	/** El juego llama aqui cuando la isla ya abrio. **/
 	function empezar() {
@@ -400,5 +482,5 @@ var Amigos = (function() {
 		leer();
 		setInterval(function() { if (!document.hidden && Nube.activa() && !ocupado) leer(); }, 60000);
 	}
-	return { abrir: abrir, cerrar: cerrar, empezar: empezar, abierta: function() { return !!raiz; }, codigo: codigo };
+	return { abrir: abrir, cerrar: cerrar, empezar: empezar, visitar: visitar, ayudar: ayudar, solicitar: solicitarA, abierta: function() { return !!raiz; }, codigo: codigo };
 })();

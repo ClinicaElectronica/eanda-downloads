@@ -220,6 +220,7 @@ var Nube = (function() {
 		/** Llama una funcion del servidor con la sesion de la cuenta. **/
 		rpc: async function(nombre, datos) { return cuenta ? pedir('/rest/v1/rpc/' + nombre, 'POST', datos || {}) : { ok: false, sesion: true }; },
 		partida: function() { return texto; },
+		pendiente: function() { return sucia || !!envio || enviando; },
 		subir: subir, recargar: recargar, cerrar: function() { cuenta = null; },
 		_doblar: doblar, _desdoblar: desdoblar
 	};

@@ -1854,7 +1854,7 @@ ApplicationMain.main = function() {
 };
 ApplicationMain.create = function(config) {
 	var app = new openfl_display_Application();
-	app.meta.h["build"] = "41";
+	app.meta.h["build"] = "42";
 	app.meta.h["company"] = "EANDA";
 	app.meta.h["file"] = "juego";
 	app.meta.h["name"] = "Empires";
@@ -30086,6 +30086,9 @@ core_ZGlobal.isStartVisitingCameraPosSet = function() {
 	return core_ZGlobal.startVisitingCameraPos != null;
 };
 core_ZGlobal.switchToTab = function(param1) {
+	if(param1 == "gifts") {
+		rte_Amigos.regalos();
+	}
 	if(zlabs_managers_WindowManager.isFullScreen()) {
 		zlabs_managers_WindowManager.toggleFullScreen();
 	}
@@ -117426,6 +117429,9 @@ core_managers_viralsManager_ViralsManager.prototype = {
 		zlabs_managers_PopupManager.get_instance().push(new displays_popups_ViralCountdownPopup(this.viralResetTime(_loc8_)),100,false);
 	}
 	,sendNeighborCrewMemberApply: function(param1,param2) {
+		if(rte_Amigos.unirse(param1,param2.get_name())) {
+			return;
+		}
 		var _loc3_ = "neighbor_crew_apply";
 		var _loc4_ = core_ZGlobal.hostPlayer.get_uid();
 		var _loc5_ = param2.get_name() + "|singular";
@@ -213430,6 +213436,9 @@ displays_screens_neighborScreen_ContextualMenuWrapperAlly.prototype = $extend(di
 		}
 	}
 	,onTextLinkMouseUp: function(param1) {
+		if(rte_Amigos.despues(this.get_uid())) {
+			return;
+		}
 		if(openfl_utils_Object.__eq(param1.currentTarget,ASAny.leer(this.get_mc(),"sendGift"))) {
 			this.get_grid().onGiftClick(ASAny.leer(this.get_mc(),"neighborSlot"));
 		} else if(core_ZGlobal.neighborReactivationNeeded(this.get_uid())) {
@@ -213584,6 +213593,10 @@ displays_screens_neighborScreen_ContextualMenuWrapperAlly.prototype = $extend(di
 		core_ui_Tooltip.subscribe(_loc2_,utils_ZGameUtils.ZlocT("Main",param1,{ "level" : core_managers_PVPManager.get_pvpMinLevel()}));
 	}
 	,setupContextSensitivePanes: function(param1) {
+		if(rte_Amigos.esReal(param1)) {
+			this.setupVisitOnlyPane();
+			return;
+		}
 		if(!core_managers_PVPManager.canLevelParticipate(core_ZGlobal.player.get_level())) {
 			this.setupDisabledInvadeButton("ContextMenuAttackerLevelRestricted");
 			return;
@@ -214280,7 +214293,7 @@ displays_screens_neighborScreen_UserGrid.prototype = $extend(displays_screens_gr
 		return _loc2_;
 	}
 	,onOutSlot: function(param1) {
-		if(param1.relatedObject == null || param1.relatedObject.parent != ASAny.leer(this.m_contextMenu,"mc")) {
+		if(param1.relatedObject == null || this.m_contextMenu == null || !this.m_contextMenu.contains(param1.relatedObject)) {
 			this.disposeMenu();
 		}
 		this.unfocusSlot();
@@ -214501,9 +214514,6 @@ displays_screens_neighborScreen_NeighborGrid.prototype = $extend(displays_screen
 		}
 	}
 	,createContextMenu: function(param1) {
-		if(rte_Amigos.tocar(openfl_utils_Object.__get(openfl_utils_Object.__get(param1.currentTarget,"neighborSlot"),"uid"))) {
-			return;
-		}
 		var _loc2_ = null;
 		var _loc3_ = null;
 		var _g = openfl_utils_Object.__get(openfl_utils_Object.__get(param1.currentTarget,"neighborSlot"),"uid");
@@ -268479,7 +268489,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 812770;
+	this.version = 343274;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -329771,6 +329781,9 @@ rte_Amigos.empezar = function() {
 	var w = window;
 	w.EANDA_AMIGOS = rte_Amigos.recibir;
 	w.EANDA_AVISO = rte_Pantalla.aviso;
+	w.EANDA_ENTREGA = rte_Amigos.entregar;
+	w.EANDA_RECIBIDO = rte_reglas_Visitas.olvidar;
+	w.EANDA_NOMBRE = rte_Amigos.nombreDe;
 	w.EANDA_SONAR = function(_) {
 		try {
 			sound_ButtonSound.getButtonSound(sound_ButtonSound.DEFAULT).play(sound_ButtonSound.ON_CLICK);
@@ -329778,6 +329791,24 @@ rte_Amigos.empezar = function() {
 			haxe_NativeStackTrace.lastError = _g;
 		}
 	};
+	var _g = 0;
+	var _g1 = core_ZGlobal.player.m_recommendedFriends;
+	while(_g < _g1.length) {
+		var r = _g1[_g];
+		++_g;
+		if(r != null) {
+			var c = "pic";
+			var u = Reflect.field(r,c);
+			if(u != null && StringTools.startsWith(u,"assets/")) {
+				r[c] = core_ZGlobal.getAssetURL(u);
+			}
+			var c1 = "pic_square";
+			var u1 = Reflect.field(r,c1);
+			if(u1 != null && StringTools.startsWith(u1,"assets/")) {
+				r[c1] = core_ZGlobal.getAssetURL(u1);
+			}
+		}
+	}
 	if(w.Amigos != null) {
 		w.Amigos.empezar();
 	}
@@ -329803,12 +329834,152 @@ rte_Amigos.de = function(uid) {
 	}
 	return null;
 };
-rte_Amigos.tocar = function(uid) {
-	if(rte_Amigos.de(Std.string(uid)) == null) {
+rte_Amigos.pagina = function() {
+	return window.Amigos;
+};
+rte_Amigos.dicho = function(es,en) {
+	rte_Pantalla.aviso(window.EANDA_IDIOMA ? es : en);
+};
+rte_Amigos.traerIsla = function(uid,listo) {
+	var a = rte_Amigos.pagina();
+	if(a == null) {
+		listo(null);
+		return;
+	}
+	a.visitar(uid).then(function(x) {
+		return x;
+	},function(_) {
+		return null;
+	}).then(function(x) {
+		listo(x);
+	});
+};
+rte_Amigos.ayudar = function(uid,objeto,tipo) {
+	var a = rte_Amigos.pagina();
+	if(a != null) {
+		a.ayudar(uid,objeto,tipo);
+	}
+};
+rte_Amigos.pedir = function(uids,clase,objeto,nombre) {
+	var a = rte_Amigos.pagina();
+	if(a != null) {
+		a.solicitar(uids,clase,objeto,nombre);
+	}
+};
+rte_Amigos.unirse = function(objeto,nombre) {
+	var uid = core_ZGlobal.hostPlayer.get_uid();
+	if(!rte_Amigos.esReal(uid)) {
 		return false;
 	}
-	rte_Amigos.ventana("amigos");
+	rte_Amigos.pedir([uid],"oferta",objeto,nombre);
 	return true;
+};
+rte_Amigos.despues = function(uid) {
+	if(!rte_Amigos.esReal(uid)) {
+		return false;
+	}
+	rte_Amigos.regalos();
+	return true;
+};
+rte_Amigos.regalos = function() {
+	rte_Amigos.dicho("Los regalos y el mercado entre amigos llegarán en otra actualización.","Gifts and the market between friends will arrive in another update.");
+};
+rte_Amigos.recurso = function(uid,tipo) {
+	var v = core_ZGlobal.player.get_neighbors().get(uid);
+	if(v != null && tipo != null) {
+		v.resource = tipo;
+	}
+};
+rte_Amigos.nombreDe = function(nombre) {
+	var value = core_ZGlobal.gameSettings.getItemByName(nombre,core_gameobjects_GameItem);
+	var i = ((value) instanceof core_gameobjects_GameItem) ? value : null;
+	if(i == null) {
+		return nombre;
+	} else {
+		return i.getFriendlyName(1);
+	}
+};
+rte_Amigos.llegoAyuda = function(uid,id) {
+	dispatchers_MessageDispatcher.get_instance().dispatchEvent(new zlabs_events_WorldEvent("visitorHelpUpdate",{ helper : uid, objid : id}));
+};
+rte_Amigos.entregar = function(ayudas,entregas) {
+	if(rte_Amigos.firma == null || core_ZGlobal.player == null || core_managers_visitorManager_VisitorManager.instance == null) {
+		return null;
+	}
+	var listos = [];
+	var _g = 0;
+	while(_g < ayudas.length) {
+		var a = ayudas[_g];
+		++_g;
+		if(rte_Amigos.de(a.uid) == null) {
+			continue;
+		}
+		listos.push(a.id);
+		if(rte_reglas_Visitas.recibir(a.id) && rte_reglas_Visitas.anotarAyuda(a.uid,a.objeto)) {
+			rte_Amigos.llegoAyuda(a.uid,a.objeto);
+		}
+	}
+	var piezas = 0;
+	var _g = 0;
+	while(_g < entregas.length) {
+		var e = entregas[_g];
+		++_g;
+		var uid = e.uid;
+		var amigo = rte_Amigos.de(uid);
+		if(e.clase != "pieza" && amigo == null) {
+			continue;
+		}
+		listos.push(e.id);
+		if(!rte_reglas_Visitas.recibir(e.id)) {
+			continue;
+		}
+		if(e.clase == "pieza") {
+			var codigo = rte_reglas_Visitas.darPieza(uid,e.nombre);
+			if(codigo == null) {
+				continue;
+			}
+			engine_managers_TransactionManager.addTransaction(new rte_Entrega());
+			dispatchers_MessageDispatcher.get_instance().dispatchEvent(new zlabs_events_WorldEvent("itemgift",{ code : codigo, quantity : 1, sender : uid}));
+			if(amigo != null && ++piezas < 4) {
+				rte_Amigos.dicho(amigo.imperio + " y tú recibieron: " + rte_Amigos.nombreDe(e.nombre),"You and " + amigo.imperio + " received: " + rte_Amigos.nombreDe(e.nombre));
+			}
+		} else if(rte_reglas_Visitas.contratar(uid,e.objeto,e.nombre)) {
+			if(core_ZGlobal.isHome()) {
+				core_managers_CrewManager.get_instance().dispatchEvent(new zlabs_events_WorldEvent("messagecrew",{ id : "crew", staffer : uid, object_id : e.objeto}));
+			} else {
+				rte_Amigos.dicho(amigo.imperio + " ya trabaja en: " + rte_Amigos.nombreDe(e.nombre),amigo.imperio + " now works at: " + rte_Amigos.nombreDe(e.nombre));
+			}
+		}
+	}
+	if(listos.length > 0) {
+		rte_reglas_Partida.guardar();
+	}
+	return listos;
+};
+rte_Amigos.recordarAyudas = function() {
+	var v = rte_reglas_Visitas.pedidas();
+	var m = core_managers_visitorManager_VisitorManager.instance;
+	if(v == null || m == null || ((v) instanceof Array)) {
+		return;
+	}
+	var _g = 0;
+	var _g1 = Reflect.fields(v);
+	while(_g < _g1.length) {
+		var uid = _g1[_g];
+		++_g;
+		if(rte_Amigos.de(uid) == null || m.m_requests.get(uid) != null) {
+			continue;
+		}
+		var _g2 = 0;
+		var _g3 = Std.string(Reflect.field(v,uid)).split(",");
+		while(_g2 < _g3.length) {
+			var i = _g3[_g2];
+			++_g2;
+			if(rte_reglas_Visitas.objeto(Std.parseInt(i)) != null) {
+				rte_Amigos.llegoAyuda(uid,Std.parseInt(i));
+			}
+		}
+	}
 };
 rte_Amigos.barra = function() {
 	var b = core_ui_menuitem_FriendsBarUIItem.getFriendsBar();
@@ -329872,11 +330043,13 @@ rte_Amigos.recibir = function(lista,solicitudes) {
 		g.refreshCards();
 		b.m_neighbors = g.m_neighbors;
 		rte_Amigos.alinear(g);
+		rte_Amigos.recordarAyudas();
 	}
 	var _g = 0;
 	while(_g < lista.length) {
 		var a = lista[_g];
 		++_g;
+		rte_Amigos.retratar(j,a);
 		var c = a.foto;
 		var antes = rte_Amigos.fotos.h[a.uid];
 		if(c == null) {
@@ -329903,6 +330076,36 @@ rte_Amigos.recibir = function(lista,solicitudes) {
 	}
 	b.get_displayObject().set_cacheAsBitmap(true);
 };
+rte_Amigos.sinFoto = function() {
+	return core_ZGlobal.getAssetURL("assets/game/GeneralAssetGroup_UI.swf/portrait_noProfileImg.png");
+};
+rte_Amigos.retratar = function(j,a) {
+	var f = j.findFriendById(a.uid);
+	if(a.imagen == null) {
+		a.imagen = rte_Amigos.sinFoto();
+	}
+	if(f != null) {
+		f.snUser.picture = a.imagen;
+	}
+	var _g = 0;
+	var _g1 = j.m_recommendedFriends;
+	while(_g < _g1.length) {
+		var r = _g1[_g];
+		++_g;
+		if(r != null && r.zid == a.uid) {
+			var c = "pic";
+			r[c] = a.imagen;
+			var c1 = "pic_square";
+			r[c1] = a.imagen;
+			var c2 = "pic_big";
+			r[c2] = a.imagen;
+			var c3 = "pic_normal";
+			r[c3] = a.imagen;
+			var c4 = "pic_small";
+			r[c4] = a.imagen;
+		}
+	}
+};
 rte_Amigos.alinear = function(g) {
 	g.slide(-10000,false);
 	g.slide(g.get_numCards(),false);
@@ -329915,19 +330118,27 @@ rte_Amigos.quitar = function(j,uid) {
 	while(i-- > 0) if(rte_Amigos.idDe(f[i]) == uid) {
 		f.splice(i,1);
 	}
+	var r = j.m_recommendedFriends;
+	i = r.length;
+	while(i-- > 0) if(r[i] != null && r[i].zid == uid) {
+		r.splice(i,1);
+	}
 	Reflect.deleteField(rte_reglas_Reglas.allies,uid);
 };
 rte_Amigos.poner = function(j,a) {
 	var u = new engine_classes_SocialNetworkUser(parseFloat(a.uid));
 	u.name = a.imperio;
 	u.firstName = a.imperio;
-	u.picture = null;
+	if(a.imagen == null) {
+		a.imagen = rte_Amigos.sinFoto();
+	}
+	u.picture = a.imagen;
 	j.m_friends.push(new core_player_Player(u));
-	var tope = core_ZGlobal.gameSettings.getInt("maxVisitingEnergy");
-	var info = { uid : a.uid, resource : 0, coins : 0, xp : 0, level : a.nivel, socialXpGood : 0, socialLevelGood : a.corazon, socialXpBad : 0, socialLevelBad : 0, profilePic : null, dominanceRank : 0, tending : { actions : tope, ts : 0}};
+	j.m_recommendedFriends.push({ zid : a.uid, uid : a.uid, name : a.imperio, first_name : a.imperio, last_name : "", pic : a.imagen, pic_square : a.imagen, pic_big : a.imagen, pic_normal : a.imagen, pic_small : a.imagen, is_app_user : true});
+	var info = { uid : a.uid, resource : 0, coins : 0, xp : 0, level : a.nivel, socialXpGood : 0, socialLevelGood : a.corazon, socialXpBad : 0, socialLevelBad : 0, profilePic : null, dominanceRank : 0, tending : rte_reglas_Visitas.ayudadas(a.uid)};
 	var value = info;
 	j.m_neighbors.set(a.uid,value);
-	rte_reglas_Reglas.allies[a.uid] = { neighbor : true, friend : { uid : a.uid, name : a.imperio}, real : true};
+	rte_reglas_Reglas.allies[a.uid] = { neighbor : true, info : info, friend : { uid : a.uid, name : a.imperio}, real : true};
 	var f = new core_player_Friend(a.uid,0,0,a.nivel,0,a.corazon,0,0,0,null,a.imperio,0);
 	f.set_tendInfo(info.tending);
 	return f;
@@ -329990,6 +330201,18 @@ rte_Amigos.pintarGlobo = function() {
 	rte_Amigos.globo.set_y(2);
 	rte_Amigos.tarjeta.get_slot().addChild(rte_Amigos.globo);
 };
+var rte_Entrega = function() {
+	engine_transactions_Transaction.call(this);
+};
+$hxClasses["rte.Entrega"] = rte_Entrega;
+rte_Entrega.__name__ = "rte.Entrega";
+rte_Entrega.__super__ = engine_transactions_Transaction;
+rte_Entrega.prototype = $extend(engine_transactions_Transaction.prototype,{
+	perform: function() {
+		this.signedCall("EandaService.entrega",[]);
+	}
+	,__class__: rte_Entrega
+});
 var rte_Clases = function() { };
 $hxClasses["rte.Clases"] = rte_Clases;
 rte_Clases.__name__ = "rte.Clases";
@@ -330647,6 +330870,38 @@ var rte_ConexionAmf = function() {
 };
 $hxClasses["rte.ConexionAmf"] = rte_ConexionAmf;
 rte_ConexionAmf.__name__ = "rte.ConexionAmf";
+rte_ConexionAmf.siguiente = function() {
+	if(rte_ConexionAmf.esperando || rte_ConexionAmf.cola.length == 0) {
+		return;
+	}
+	var c = rte_ConexionAmf.cola[0];
+	var espera = rte_reglas_Visitas.porTraer(c.peticiones);
+	if(espera != null) {
+		rte_ConexionAmf.esperando = true;
+		rte_Amigos.traerIsla(espera,function(isla) {
+			rte_reglas_Visitas.llego(espera,isla);
+			rte_ConexionAmf.esperando = false;
+			rte_ConexionAmf.siguiente();
+		});
+		return;
+	}
+	rte_ConexionAmf.cola.shift();
+	rte_ConexionAmf.contestar(c.peticiones,c.respuesta);
+	if(rte_ConexionAmf.cola.length > 0) {
+		rte_ConexionAmf.siguiente();
+	}
+};
+rte_ConexionAmf.contestar = function(peticiones,respuesta) {
+	var t = window.performance.now();
+	var r = rte_reglas_RteBase.lote(peticiones,function(m) {
+		haxe_Log.trace(m,{ fileName : "apoyo_haxe/rte/ConexionAmf.hx", lineNumber : 56, className : "rte.ConexionAmf", methodName : "contestar"});
+	});
+	rte_reglas_Partida.guardar();
+	rte_ConexionAmf.tiempo += window.performance.now() - t;
+	if(respuesta.__result != null) {
+		respuesta.__result(r);
+	}
+};
 rte_ConexionAmf.__super__ = openfl_events_EventDispatcher;
 rte_ConexionAmf.prototype = $extend(openfl_events_EventDispatcher.prototype,{
 	client: null
@@ -330657,17 +330912,8 @@ rte_ConexionAmf.prototype = $extend(openfl_events_EventDispatcher.prototype,{
 	}
 	,call: function(metodo,respuesta,a,b,c,d,e) {
 		var peticiones = b;
-		haxe_Timer.delay(function() {
-			var t = window.performance.now();
-			var r = rte_reglas_RteBase.lote(peticiones,function(m) {
-				haxe_Log.trace(m,{ fileName : "apoyo_haxe/rte/ConexionAmf.hx", lineNumber : 30, className : "rte.ConexionAmf", methodName : "call"});
-			});
-			rte_reglas_Partida.guardar();
-			rte_ConexionAmf.tiempo += window.performance.now() - t;
-			if(respuesta.__result != null) {
-				respuesta.__result(r);
-			}
-		},30);
+		rte_ConexionAmf.cola.push({ peticiones : peticiones, respuesta : respuesta});
+		haxe_Timer.delay(rte_ConexionAmf.siguiente,30);
 	}
 	,__class__: rte_ConexionAmf
 });
@@ -338363,6 +338609,7 @@ rte_reglas_Reglas.click_next_state = function(do_click,id,meta,step,reference_it
 					throw haxe_Exception.thrown(_ex);
 				}
 			}
+			next_state_id = rte_reglas_Visitas.siguiente(state,next_state_id);
 			if(!rte_reglas_P.eq(reference_item,rte_reglas_P.get(cur_object,"referenceItem"))) {
 				state_machine = rte_reglas_Reglas.lookup_state_machine(rte_reglas_P.item(rte_reglas_P.item(game_item,"stateMachineValues"),"-stateMachineName"),rte_reglas_P.get(rte_reglas_P.item(game_item,"stateMachineValues"),"define",[]),rte_reglas_P.get(rte_reglas_P.get(rte_reglas_P.v(reference_item) ? rte_reglas_Reglas.lookup_item_by_code(rte_reglas_P.item(rte_reglas_P.parte(reference_item,":"),0)) : rte_reglas_P.dic([]),"referenceValues",rte_reglas_P.dic([])),"define"));
 			}
@@ -344333,8 +344580,7 @@ rte_reglas_RteBase.get_zid_ = function() {
 	return rte_reglas_RteBase.jugador;
 };
 rte_reglas_RteBase.get_saves_ = function() {
-	var r = [];
-	return r;
+	return rte_reglas_Visitas.ajenas();
 };
 rte_reglas_RteBase.get_sessions_info_ = function(saves) {
 	var r = [];
@@ -344363,7 +344609,12 @@ rte_reglas_RteBase.lote = function(peticiones,avisar) {
 		var resps = [];
 		var p = { functionName : Reflect.field(q,"functionName"), params : rte_reglas_P.honda(Reflect.field(q,"params")), sequence : Reflect.field(q,"sequence")};
 		try {
-			rte_reglas_Reglas.despachar(p,resps);
+			var propia = rte_reglas_Visitas.antes(p);
+			if(propia != null) {
+				resps.push(propia);
+			} else {
+				rte_reglas_Reglas.despachar(p,resps);
+			}
 			if(resps.length > 0) {
 				rte_reglas_Visitas.tras(p.functionName,p.params,resps[0]);
 				rte_reglas_Misiones.tras(p.functionName,p.params,resps[0]);
@@ -344381,6 +344632,279 @@ rte_reglas_RteBase.lote = function(peticiones,avisar) {
 var rte_reglas_Visitas = function() { };
 $hxClasses["rte.reglas.Visitas"] = rte_reglas_Visitas;
 rte_reglas_Visitas.__name__ = "rte.reglas.Visitas";
+rte_reglas_Visitas.porTraer = function(peticiones) {
+	if(rte_reglas_Visitas.traida) {
+		return null;
+	}
+	var _g = 0;
+	while(_g < peticiones.length) {
+		var q = peticiones[_g];
+		++_g;
+		if(Reflect.field(q,"functionName") != "WorldService.loadWorld") {
+			continue;
+		}
+		var uid = Std.string(Reflect.field(q,"params")[0]);
+		if(rte_Amigos.esReal(uid)) {
+			return uid;
+		}
+	}
+	return null;
+};
+rte_reglas_Visitas.llego = function(uid,x) {
+	rte_reglas_Visitas.traida = true;
+	rte_reglas_Visitas.islaDe = uid;
+	rte_reglas_Visitas.isla = x;
+	if(x == null) {
+		return;
+	}
+	var a = Reflect.field(rte_reglas_Reglas.allies,uid);
+	if(a == null) {
+		return;
+	}
+	a.objects = x.objects;
+	a.roads = x.roadData;
+	a.expansions = x.expansions;
+	a.worldName = x.worldName;
+	a.titanName = x.titanName;
+	rte_Amigos.recurso(uid,x.recurso);
+	var l = rte_reglas_Visitas.libro();
+	if(l != null && x.ayudas != null) {
+		l[uid] = { actions : 5 - x.ayudas.quedan, ts : x.ayudas.desde};
+	}
+};
+rte_reglas_Visitas.ajenas = function() {
+	if(!rte_reglas_Visitas.ayudando || rte_reglas_Visitas.isla == null) {
+		return [];
+	}
+	var tmp = rte_reglas_P.ent(rte_reglas_Visitas.islaDe);
+	return [{ user_object : { visitorHelpRequests : { }, userInfo : { player : { uid : tmp, playerResourceType : rte_reglas_Visitas.isla.recurso}, world : { objects : rte_reglas_Visitas.isla.objects}}}}];
+};
+rte_reglas_Visitas.antes = function(p) {
+	var d = p.params;
+	rte_reglas_Visitas.ayudando = false;
+	rte_reglas_Visitas.energia = -1;
+	switch(Std.string(p.functionName)) {
+	case "EandaService.entrega":
+		if(rte_reglas_Visitas.respuestas.length > 0) {
+			return rte_reglas_Visitas.respuestas.shift();
+		} else {
+			return rte_reglas_Visitas.respuesta([]);
+		}
+		break;
+	case "RequestService.crewRequest":
+		d[0] = rte_reglas_Visitas.apartar(d[0],function(ids) {
+			if(d[3] == "crew") {
+				rte_Amigos.pedir(ids,"personal",d[1],d[2]);
+			}
+		});
+		break;
+	case "RequestService.partRequest":
+		d[3] = rte_reglas_Visitas.apartar(d[3],function(ids) {
+			rte_Amigos.pedir(ids,"pieza",0,d[0]);
+		});
+		if(d[3].length == 0) {
+			return rte_reglas_Visitas.respuesta([]);
+		}
+		break;
+	case "VisitorService.accept":
+		return rte_reglas_Visitas.respuesta([]);
+	case "VisitorService.decline":
+		var v = rte_reglas_Visitas.pedidas();
+		if(v == null || !Object.prototype.hasOwnProperty.call(v,Std.string(d[0]))) {
+			return rte_reglas_Visitas.respuesta([]);
+		}
+		break;
+	case "VisitorService.help":
+		var uid = Std.string(d[0]);
+		rte_reglas_Visitas.ayudando = rte_Amigos.esReal(uid) && uid == rte_reglas_Visitas.islaDe;
+		if(rte_reglas_Visitas.ayudando) {
+			rte_Amigos.ayudar(uid,d[1],d[2]);
+		}
+		break;
+	case "VisitorService.helpedInvalid":
+		rte_reglas_Visitas.quitar(Std.string(d[0]),d[1]);
+		break;
+	case "WorldService.loadWorld":
+		var hay = rte_reglas_Visitas.traida;
+		rte_reglas_Visitas.traida = false;
+		if(hay && rte_reglas_Visitas.isla == null && Std.string(d[0]) == rte_reglas_Visitas.islaDe) {
+			return rte_reglas_Visitas.respuesta({ sinIsla : true});
+		}
+		break;
+	case "WorldService.performAction":
+		var x = d[2] == null ? null : d[2][0];
+		if(x == null || x.neighborID == null) {
+			return null;
+		}
+		var o = rte_reglas_Visitas.objeto(d[1].id);
+		rte_reglas_Visitas.quitar(Std.string(x.neighborID),d[1].id);
+		if(o == null) {
+			return rte_reglas_Visitas.respuesta({ id : d[1].id});
+		}
+		if(d[0] == "visitorSpeedup") {
+			o.lastUpdated = rte_reglas_P.ahora() * 1000 - x.elapsed;
+			return rte_reglas_Visitas.respuesta({ id : d[1].id});
+		}
+		if(x.helpRedeem == true) {
+			rte_reglas_Visitas.energia = rte_reglas_Reglas.session.user_object.userInfo.player.energy;
+			x.cancel = false;
+		}
+		break;
+	default:
+	}
+	return null;
+};
+rte_reglas_Visitas.siguiente = function(estado,normal) {
+	var v = rte_reglas_Visitas.ayudando || rte_reglas_Visitas.energia >= 0 ? Reflect.field(estado,"-visitNextState") : null;
+	if(v == null) {
+		return normal;
+	} else {
+		return v;
+	}
+};
+rte_reglas_Visitas.quitar = function(uid,id) {
+	var v = rte_reglas_Visitas.pedidas();
+	if(v == null || !Object.prototype.hasOwnProperty.call(v,uid)) {
+		return;
+	}
+	var _g = [];
+	var _g1 = 0;
+	var _g2 = Std.string(Reflect.field(v,uid)).split(",");
+	while(_g1 < _g2.length) {
+		var i = _g2[_g1];
+		++_g1;
+		if(i != Std.string(id)) {
+			_g.push(i);
+		}
+	}
+	var quedan = _g;
+	if(quedan.length == 0) {
+		Reflect.deleteField(v,uid);
+	} else {
+		v[uid] = quedan.join(",");
+	}
+};
+rte_reglas_Visitas.apartar = function(ids,pedir) {
+	var _g = [];
+	var _g1 = 0;
+	while(_g1 < ids.length) {
+		var i = ids[_g1];
+		++_g1;
+		if(rte_Amigos.esReal(i)) {
+			_g.push(Std.string(i));
+		}
+	}
+	var reales = _g;
+	if(reales.length > 0) {
+		pedir(reales);
+	}
+	var _g = [];
+	var _g1 = 0;
+	while(_g1 < ids.length) {
+		var i = ids[_g1];
+		++_g1;
+		if(!rte_Amigos.esReal(i)) {
+			_g.push(i);
+		}
+	}
+	return _g;
+};
+rte_reglas_Visitas.respuesta = function(datos) {
+	return { errorType : 0, userId : 1, metadata : { newPVE : 0}, data : datos};
+};
+rte_reglas_Visitas.pedidas = function() {
+	var u = rte_reglas_Reglas.session.user_object;
+	return u.visitorHelpRequests;
+};
+rte_reglas_Visitas.objeto = function(id) {
+	var _g = 0;
+	var _g1 = rte_reglas_Reglas.session.user_object.userInfo.world.objects;
+	while(_g < _g1.length) {
+		var o = _g1[_g];
+		++_g;
+		if(o.id == id) {
+			return o;
+		}
+	}
+	return null;
+};
+rte_reglas_Visitas.recibos = function() {
+	var u = rte_reglas_Reglas.session.user_object;
+	if(!((u.eanda_recibos) instanceof Array)) {
+		u.eanda_recibos = [];
+	}
+	return u.eanda_recibos;
+};
+rte_reglas_Visitas.recibir = function(id) {
+	var r = rte_reglas_Visitas.recibos();
+	if(r.indexOf(id) >= 0) {
+		return false;
+	}
+	r.push(id);
+	return true;
+};
+rte_reglas_Visitas.olvidar = function(ids) {
+	var r = rte_reglas_Visitas.recibos();
+	var _g = 0;
+	while(_g < ids.length) {
+		var i = ids[_g];
+		++_g;
+		HxOverrides.remove(r,i);
+	}
+	rte_reglas_Partida.guardar();
+};
+rte_reglas_Visitas.anotarAyuda = function(uid,id) {
+	if(rte_reglas_Visitas.objeto(id) == null) {
+		return false;
+	}
+	var u = rte_reglas_Reglas.session.user_object;
+	var v = u.visitorHelpRequests;
+	if(v == null || ((v) instanceof Array)) {
+		v = { };
+		u.visitorHelpRequests = v;
+	}
+	var ids = Reflect.field(v,uid);
+	if(ids != null && Std.string(ids).split(",").indexOf(id == null ? "null" : "" + id) >= 0) {
+		return false;
+	}
+	v[uid] = ids == null ? id == null ? "null" : "" + id : Std.string(ids) + "," + id;
+	return true;
+};
+rte_reglas_Visitas.contratar = function(uid,id,nombre) {
+	var o = rte_reglas_Visitas.objeto(id);
+	if(o == null || o.itemName != nombre) {
+		return false;
+	}
+	var plantilla = rte_reglas_Reglas.lookup_crew_template(nombre);
+	if(plantilla == null) {
+		return false;
+	}
+	var hay = ((o.crewInfo) instanceof Array) ? o.crewInfo : [];
+	var result = new Array(hay.length);
+	var _g = 0;
+	var _g1 = hay.length;
+	while(_g < _g1) {
+		var i = _g++;
+		result[i] = Std.string(hay[i]);
+	}
+	if(result.indexOf(uid) >= 0 || hay.length >= rte_reglas_P.largo(rte_reglas_P.item(plantilla,"position"))) {
+		return false;
+	}
+	o.crewInfo = hay.concat([uid]);
+	return true;
+};
+rte_reglas_Visitas.darPieza = function(uid,nombre) {
+	var pieza = rte_reglas_Reglas.lookup_item_by_name(nombre);
+	if(pieza == null) {
+		return null;
+	}
+	rte_reglas_Visitas.respuestas.push(rte_reglas_Reglas.part_request_response([nombre,"","",[uid],null]));
+	return rte_reglas_P.texto(rte_reglas_P.item(pieza,"-code"));
+};
+rte_reglas_Visitas.ayudadas = function(uid) {
+	var c = rte_reglas_Visitas.cuenta(uid);
+	return { actions : c.actions, ts : c.ts};
+};
 rte_reglas_Visitas.libro = function() {
 	var u = rte_reglas_Reglas.session == null ? null : Reflect.field(rte_reglas_Reglas.session,"user_object");
 	if(u == null) {
@@ -344420,6 +344944,17 @@ rte_reglas_Visitas.alDia = function() {
 	}
 };
 rte_reglas_Visitas.tras = function(que,datos,r) {
+	if(rte_reglas_Visitas.energia >= 0) {
+		var info = rte_reglas_Reglas.session.user_object.userInfo;
+		var gasto = rte_reglas_Visitas.energia - info.player.energy;
+		rte_reglas_Visitas.energia = -1;
+		if(gasto > 0) {
+			info.player.energy = info.player.energy + gasto;
+			if(info.world.resources.energy != null) {
+				info.world.resources.energy = info.world.resources.energy + gasto;
+			}
+		}
+	}
 	if(que != "WorldService.loadWorld" && que != "VisitorService.help") {
 		return;
 	}
@@ -344429,8 +344964,18 @@ rte_reglas_Visitas.tras = function(que,datos,r) {
 	}
 	var c = rte_reglas_Visitas.cuenta(uid);
 	if(que == "WorldService.loadWorld") {
-		if(r.data != null) {
-			r.data.visitorEnergy = Math.max(0,5 - c.actions) | 0;
+		if(r.data == null) {
+			return;
+		}
+		r.data.visitorEnergy = Math.max(0,5 - c.actions) | 0;
+		if(uid == rte_reglas_Visitas.islaDe && rte_reglas_Visitas.isla != null && rte_Amigos.esReal(uid)) {
+			if(rte_reglas_Visitas.isla.sizeX > 0 && rte_reglas_Visitas.isla.sizeY > 0) {
+				r.data.world.sizeX = rte_reglas_Visitas.isla.sizeX;
+				r.data.world.sizeY = rte_reglas_Visitas.isla.sizeY;
+			}
+			if(rte_reglas_Visitas.isla.ayudas != null) {
+				r.data.untendableObjIDs = rte_reglas_Visitas.isla.ayudas.objetos.join(",");
+			}
 		}
 		return;
 	}
@@ -344438,7 +344983,9 @@ rte_reglas_Visitas.tras = function(que,datos,r) {
 		return;
 	}
 	c.actions += 1;
-	c.ts = rte_reglas_P.ahora();
+	if(!rte_Amigos.esReal(uid) || c.actions == 1) {
+		c.ts = rte_reglas_P.ahora();
+	}
 	if(c.actions < 5) {
 		return;
 	}
@@ -352187,6 +352734,10 @@ transactions_TWorldLoad.prototype = $extend(engine_transactions_Transaction.prot
 		}
 		this.m_visitingPopup.pop();
 		this.m_visitingPopup = null;
+		var d = ASAny.getPropertyOrBoundMethod(param1,"sinIsla");
+		if(Boolean(d)) {
+			return;
+		}
 		var tmp;
 		if(ASAny.getPropertyOrBoundMethod(param1,"pvpMode") == this.m_pvpMode) {
 			var d = ASAny.getPropertyOrBoundMethod(param1,"novisit");
@@ -379133,7 +379684,7 @@ rte_Amigos.fotos = new haxe_ds_StringMap();
 rte_Amigos.pendientes = 0;
 rte_Amigos.tarjeta = null;
 rte_Amigos.globo = null;
-rte_Amigos.firma = "";
+rte_Amigos.firma = null;
 rte_Clases.alias = new haxe_ds_StringMap();
 rte_Clasico.MEMORIA = "empires_hud";
 rte_Clasico.F = 0.463;
@@ -379147,6 +379698,8 @@ rte_Clasico.sobre = "up";
 rte_Clasico.sobreVersus = "up";
 rte_Clasico.PIEZAS = ["marco_izq","marco_med","marco_der","bandera","chat","store_up","store_over","store_down","inventory_up","inventory_over","inventory_down","edit_up","edit_over","edit_down","exit_up","exit_over","exit_down","home_up","home_over","home_down","globe_up","globe_over","globe_down","globe_locked","versus_up","versus_over","versus_down","versus_locked"];
 rte_ConexionAmf.tiempo = 0;
+rte_ConexionAmf.cola = [];
+rte_ConexionAmf.esperando = false;
 rte_Editor.AZUL = "#7fb4ff";
 rte_Editor.abridor = null;
 rte_Editor.capa = null;
@@ -379293,6 +379846,12 @@ rte_reglas_RteBase.jugador = 1;
 rte_reglas_Visitas.AYUDAS = 5;
 rte_reglas_Visitas.DIA = 86400;
 rte_reglas_Visitas.TOPE = 100;
+rte_reglas_Visitas.isla = null;
+rte_reglas_Visitas.islaDe = null;
+rte_reglas_Visitas.traida = false;
+rte_reglas_Visitas.ayudando = false;
+rte_reglas_Visitas.energia = -1;
+rte_reglas_Visitas.respuestas = [];
 sound_ButtonSound.buttonSounds = new rte_Diccionario(false);
 sound_ButtonSound.DEFAULT = "defaultButtonSounds";
 sound_ButtonSound.PANEL = "panelButtonSounds";
