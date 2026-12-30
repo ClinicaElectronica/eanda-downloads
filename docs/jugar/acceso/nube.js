@@ -109,6 +109,7 @@ var Nube = (function() {
 		// Se guarda de inmediato: asi el equipo donde estaba abierta se entera de que ahora se juega aqui.
 		sucia = true;
 		r = await subir();
+		if (r && r.ok && window.Amigos) Amigos.sostener();
 		return r && !r.ok ? { error: r.mensaje || 'No se pudo guardar tu partida en el servidor.' } : { listo: true };
 	}
 

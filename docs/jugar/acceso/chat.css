@@ -1,0 +1,49 @@
+/* Chat (chat.js): mismas piezas de la ventana de amigos. No tapa la isla: se puede seguir jugando con el chat abierto. */
+#chat { position: fixed; z-index: 11; left: max(10px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); width: min(440px, calc(100vw - 20px)); height: min(600px, calc(100vh - 20px)); height: min(600px, calc(100dvh - 20px));
+	display: flex; flex-direction: column; box-sizing: border-box; padding: 26px 10px 10px; border: 14px solid transparent; border-image: url(amigos/marco.webp) 40 fill / 18px; font-family: "Aliados", "Open Sans", Roboto, Arial, sans-serif; font-weight: 800; color: #3f1510; touch-action: manipulation; animation: chat-sube .22s ease-out; -webkit-tap-highlight-color: transparent; }
+@keyframes chat-sube { from { transform: translateY(24px); opacity: 0; } }
+#chat * { box-sizing: border-box; }
+#chat button { border: 0; padding: 0; margin: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+#chat button:active:not(:disabled) { transform: translateY(1px); filter: brightness(.9); }
+#chat .titulo { position: absolute; left: 0; right: 44px; top: -14px; height: 40px; text-align: center; font-style: italic; font-size: 34px; line-height: 40px; pointer-events: none; }
+#chat .titulo span { position: absolute; inset: 0; paint-order: stroke fill; stroke-linejoin: round; -webkit-text-stroke-linejoin: round; }
+#chat .titulo span:nth-child(1) { color: #43180d; -webkit-text-stroke: 12px #43180d; top: 2px; }
+#chat .titulo span:nth-child(2) { color: #fff; -webkit-text-stroke: 9px #fff; }
+#chat .titulo span:nth-child(3) { color: #43180d; -webkit-text-stroke: 5px #43180d; }
+#chat .titulo span:nth-child(4) { background: linear-gradient(#ffd02a 18%, #ffb400 48%, #ee8a00 82%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#chat .cerrar { position: absolute; right: -12px; top: -14px; width: 46px; height: 44px; background: url(amigos/cerrar.webp) center/100% 100%; }
+#chat .pestanas { display: flex; gap: 6px; flex: none; padding: 0 4px; }
+#chat .pestanas button { position: relative; flex: 1; height: 38px; border-radius: 10px 10px 0 0; border: 2px solid #a8651c; border-bottom: 0; background: linear-gradient(#f6d9ae, #dca764); font-size: 17px; font-style: italic; color: #fff; -webkit-text-stroke: 5px #3a1a10; paint-order: stroke fill; }
+#chat .pestanas button.si { background: linear-gradient(#ffc36b, #f08a12); }
+#chat .pestanas i { position: absolute; right: 6px; top: 6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: #e11; border: 2px solid #4a0d08; font: 800 13px/20px Arial, sans-serif; -webkit-text-stroke: 0; }
+#chat .hilo { display: flex; align-items: center; gap: 8px; flex: none; height: 40px; padding: 0 8px; background: #fff3d6; border: 2px solid #c98a3a; border-bottom: 0; font-size: 17px; }
+#chat .hilo button { width: 30px; height: 34px; background: url(amigos/izq.webp) center/100% 100%; }
+#chat .mensajes { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: #fdf3dc; border: 2px solid #c98a3a; padding: 8px; display: flex; flex-direction: column; gap: 7px; touch-action: pan-y; }
+#chat .nada { margin: auto; padding: 20px; text-align: center; font-size: 16px; line-height: 1.3; color: #7a5533; }
+#chat .m { display: flex; gap: 8px; align-items: flex-start; max-width: 94%; text-align: left; }
+#chat .m.mia { align-self: flex-end; flex-direction: row-reverse; }
+#chat .m.aviso { align-self: stretch; max-width: 100%; }
+#chat .cara { flex: none; width: 38px; height: 38px; background: url(amigos/retrato.webp) center/100% 100%; position: relative; }
+#chat .cara canvas { position: absolute; left: 11%; top: 11%; width: 78%; height: 78%; border-radius: 3px; }
+#chat .globo { min-width: 0; background: #fff; border: 2px solid #d8b57a; border-radius: 4px 14px 14px 14px; padding: 4px 10px 6px; }
+#chat .mia .globo { background: #dff3c4; border-color: #94b860; border-radius: 14px 4px 14px 14px; }
+#chat .aviso .globo { flex: 1; background: #ffe39a; border-color: #d68d16; border-radius: 10px; }
+#chat .de { display: flex; gap: 8px; align-items: baseline; font-size: 14px; color: #8a3c10; }
+#chat .de b { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat .de time { margin-left: auto; font: 600 11px Arial, sans-serif; color: #9a7b5a; white-space: nowrap; }
+#chat .que { font: 600 15px/1.3 "Open Sans", Roboto, "Segoe UI", Arial, sans-serif; color: #3b2a1c; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+#chat .yendo { opacity: .6; }
+#chat .fallo .globo { border-color: #c22; }
+#chat .amigo { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #fff; border: 2px solid #d8b57a !important; border-radius: 10px; font-size: 17px; text-align: left; flex: none; }
+#chat .amigo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat .amigo small { display: block; font: 600 13px Arial, sans-serif; color: #7d6349; overflow: hidden; text-overflow: ellipsis; }
+#chat .amigo i { min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: #e11; color: #fff; text-align: center; font: 800 14px/26px Arial, sans-serif; }
+#chat form { display: flex; gap: 8px; flex: none; margin-top: 8px; }
+#chat input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 2px solid #a8651c; border-radius: 10px; background: #fff; font: 600 16px "Open Sans", Roboto, "Segoe UI", Arial, sans-serif; color: #3b2a1c; outline: 0; }
+#chat input:focus { border-color: #ee8a00; }
+#chat form button { width: 104px; height: 44px; border-style: solid; border-width: 0 24px; border-image: url(amigos/b_verde.webp) 0 40 fill; }
+#chat form button span { margin: 0 -20px; display: block; color: #fff; font-style: italic; font-size: 19px; -webkit-text-stroke: 6px #1d1511; paint-order: stroke fill; }
+#chat form button:disabled { filter: grayscale(1); }
+#chat .falla { flex: none; margin: 6px 4px 0; font: 700 13px Arial, sans-serif; color: #b01c10; }
+#chat .falla:empty { display: none; }
+@media (max-height: 460px) { #chat { padding-top: 22px; width: min(400px, 60vw); } #chat .pestanas button { height: 32px; } #chat input, #chat form button { height: 38px; } }

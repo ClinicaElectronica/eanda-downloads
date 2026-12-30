@@ -52,8 +52,20 @@ var Amigos = (function() {
 		NO_ES_AMIGO: ['Ya no son amigos.', 'You are no longer friends.'],
 		SIN_ISLA: ['Tu amigo todavía no tiene una isla en esta versión del juego.', 'Your friend does not have an island in this version of the game yet.'],
 		EDIFICIO_NO_GUARDADO: ['El edificio todavía no está guardado. Intenta de nuevo en un momento.', 'The building is not saved yet. Try again in a moment.'],
+		PEDIDO_NO_VALIDO: ['El servidor todavía no recibe este pedido.', 'The server does not take this request yet.'],
+		LIMITE_PRISA: ['Ya pediste ayuda para este edificio. Espera 24 horas.', 'You already asked for help with this building. Wait 24 hours.'],
 		LIMITE_PIEZA: ['Ya pediste 5 veces esta pieza. Espera 4 horas.', 'You already asked for this part 5 times. Wait 4 hours.'],
 		PEDIDO_NO_PENDIENTE: ['La solicitud ya no está pendiente.', 'The request is no longer pending.'],
+		NIVEL_INSUFICIENTE: ['Las invasiones se abren cuando los dos son nivel 6.', 'Invasions open when both of you are level 6.'],
+		YA_INVADES: ['Ya tienes una invasión en esa isla.', 'You already have an invasion on that island.'],
+		ESPERA_REPELIDA: ['Tu amigo te expulsó hace poco. Espera 4 horas para volver a invadirlo.', 'Your friend repelled you recently. Wait 4 hours to invade again.'],
+		LIMITE_INVASIONES: ['Ya tienes 5 invasiones a la vez, que es el máximo.', 'You already have 5 invasions at once, which is the limit.'],
+		ISLA_OCUPADA: ['Esa isla ya tiene todas las ocupaciones que permite su nivel.', 'That island already has all the occupations its level allows.'],
+		ZONA_OCUPADA: ['Otro jugador ya ocupa esa zona.', 'Another player already occupies that area.'],
+		ESPERA_SAQUEO: ['Todavía no puedes saquear. Se puede cada 4 horas.', 'You cannot pillage yet. It is possible every 4 hours.'],
+		PAUSA_USADA: ['Ya usaste la pausa de esta invasión.', "You already used this invasion's pause."],
+		YA_DEFENDIDA: ['Otro amigo ya defendió esa zona.', 'Another friend already defended that area.'],
+		INVASION_NO_EXISTE: ['Esa invasión ya terminó.', 'That invasion is already over.'],
 		INVALID_AVATAR: ['El servidor no aceptó esa foto.', 'The server did not accept that photo.']
 	};
 	async function pedir(nombre, args) {
@@ -331,6 +343,7 @@ var Amigos = (function() {
 		pintarFoto(); pintarLista(); acomodar();
 	}
 	function pintarFoto() {
+		if (miFoto !== undefined && window.EANDA_MIFOTO) window.EANDA_MIFOTO(miFoto ? miFoto.toDataURL('image/png') : null);
 		if (!v) return;
 		var r = v.querySelector('.retrato'), b = v.querySelector('.foto');
 		r.textContent = '';
@@ -351,6 +364,8 @@ var Amigos = (function() {
 	function motivo(e) {
 		var n = window.EANDA_NOMBRE ? window.EANDA_NOMBRE(e.nombre_objeto) : e.nombre_objeto, mia = vista == 'enviadas';
 		if (e.clase == 'pieza') return (mia ? t('Pediste: ', 'You asked for: ') : t('Pide: ', 'Asks for: ')) + n;
+		if (e.clase == 'prisa') return (mia ? t('Pediste ayuda en: ', 'You asked for help at: ') : t('Pide ayuda para acelerar: ', 'Asks for help to speed up: ')) + n;
+		if (e.clase == 'refuerzo') return mia ? t('Pediste ayuda contra una invasión', 'You asked for help against an invasion') : t('Pide ayuda contra una invasión', 'Asks for help against an invasion');
 		if (e.clase == 'oferta') return (mia ? t('Te ofreciste para ', 'You applied to ') : t('Quiere trabajar en ', 'Wants to work at ')) + n;
 		return (mia ? t('Personal para ', 'Staff for ') : t('Pide personal: ', 'Needs staff: ')) + n;
 	}
@@ -412,14 +427,15 @@ var Amigos = (function() {
 
 	// ---------- visitas, ayudas, personal y piezas ----------
 	function dueno(uid) { return datos.amigos.filter(function(e) { return numero(e.id) == uid; })[0] || null; }
-	/** Isla de un amigo. Devuelve null si no se pudo; el aviso ya se mostro. **/
-	async function visitar(uid) {
+	/** Isla de un amigo. Devuelve null si no se pudo; el aviso ya se mostro, salvo al adelantarla (callado). **/
+	async function visitar(uid, callado) {
 		var e = dueno(uid), r = e && await pedir('empires_visita', { _jugador: e.id });
-		if (!r || !r.ok || !r.datos || !r.datos.partida || !r.datos.partida.objects) { avisoJuego(r && r.mensaje || t('No se pudo abrir la isla de tu amigo.', "Your friend's island could not be opened.")); return null; }
+		if (!r || !r.ok || !r.datos || !r.datos.partida || !r.datos.partida.objects) { if (!callado) avisoJuego(r && r.mensaje || t('No se pudo abrir la isla de tu amigo.', "Your friend's island could not be opened.")); return null; }
 		var p = Nube._desdoblar({ partida: r.datos.partida, comun: r.datos.comun || [] }), yoUid = numero(yo().id);
 		// En la isla del amigo yo aparezco con mi numero; dentro de mi juego soy el jugador 1.
 		p.objects.forEach(function(o) { if (Array.isArray(o.crewInfo)) o.crewInfo = o.crewInfo.map(function(c) { return String(c) == yoUid ? '1' : String(c) == '1' ? uid : c; }); });
 		p.ayudas = r.datos.ayudas;
+		p.invasiones = (r.datos.invasiones || []).map(pelea);
 		return p;
 	}
 	async function ayudar(uid, objeto, tipo) {
@@ -442,12 +458,62 @@ var Amigos = (function() {
 	async function solicitarA(uids, clase, objeto, nombre) {
 		var ids = uids.map(dueno).filter(Boolean).map(function(e) { return e.id; });
 		if (!ids.length) return;
-		if (clase == 'personal') await guardarYa();
+		if (clase == 'personal' || clase == 'prisa') await guardarYa();
 		var r = await pedir('empires_pedir', { _para: ids, _clase: clase, _objeto: objeto, _nombre: nombre });
 		if (!r.ok) return avisoJuego(r.mensaje);
 		var n = r.datos.enviados;
 		avisoJuego(!n ? t('Ya se lo habías pedido. Espera su respuesta.', 'You already asked. Wait for an answer.') : n == 1 ? t('Solicitud enviada. Te avisaremos cuando la acepten.', 'Request sent. You will be notified when it is accepted.') : t(n + ' solicitudes enviadas. Te avisaremos cuando las acepten.', n + ' requests sent. You will be notified when they are accepted.'));
 		leer();
+	}
+	// ---------- invasiones ----------
+	/** Los jugadores con su numero; yo soy el 1. **/
+	function pelea(d) {
+		var n = function(id) { return !id ? null : id == yo().id ? '1' : numero(id); };
+		return Object.assign({}, d, { uidA: n(d.atacante), uidD: n(d.defensor), uidDefiende: n(d.defiende) });
+	}
+	function peleas(i) {
+		if (!i) return null;
+		var o = {};
+		for (var id in i.ocupados || {}) o[numero(id)] = i.ocupados[id];
+		return { sufro: (i.sufro || []).map(pelea), hago: (i.hago || []).map(pelea), ocupados: o };
+	}
+	async function invasion(accion, a) {
+		var e = accion == 'invadir' ? dueno(a.uid) : null;
+		if (accion == 'invadir' && !e) return { ok: false, mensaje: t.apply(null, ERRORES.NO_ES_AMIGO) };
+		var f = { invadir: ['empires_invadir', { _jugador: e && e.id, _x: a.x, _y: a.y }], pulso: ['empires_invasion_pulso', { _id: a.id, _pausa: !!a.pausa }],
+			fin: ['empires_invasion_fin', { _id: a.id, _resultado: a.resultado, _flota: a.flota || null }], saquear: ['empires_saquear', { _id: a.id }],
+			repeler: ['empires_repeler', { _id: a.id, _accion: a.accion }] }[accion];
+		var r = pedir(f[0], f[1]);
+		// El aviso de que el combate sigue no puede quedarse esperando: a los 8 segundos cuenta como sin conexion.
+		if (accion == 'pulso') r = Promise.race([r, new Promise(function(f) { setTimeout(function() { f({ ok: false, red: true }); }, 8000); })]);
+		r = await r;
+		return { ok: !!r.ok, red: !!r.red || r.estado >= 500, limite: !!r.limite, mensaje: r.mensaje || '', datos: r.ok && r.datos ? pelea(r.datos) : null };
+	}
+	/** Al volver a entrar con un combate abierto, el tiempo no corre mientras el juego carga (como mucho 4 minutos). **/
+	var sosten = 0;
+	async function sostener() {
+		var mio = ++sosten, b = await Nube.rpc('empires_buzon'), i = b.ok && b.datos && b.datos.invasiones, h = i && (i.hago || []).filter(function(x) { return x.estado == 'combate'; })[0];
+		for (var n = 0; h && n < 16 && mio == sosten && Nube.activa(); n++) {
+			await Nube.rpc('empires_invasion_pulso', { _id: h.id, _pausa: false });
+			await new Promise(function(f) { setTimeout(f, 15000); });
+		}
+	}
+	var tapa = null, tapaReloj = 0;
+	/** Sin conexion en pleno combate: se detiene el juego y se cuenta el tiempo que queda para volver. 0 la quita. **/
+	function corte(segundos) {
+		clearInterval(tapaReloj);
+		if (tapa) tapa.remove();
+		tapa = null;
+		if (!segundos) return;
+		tapa = crear('div', 'corte', null, document.body);
+		['mousedown', 'mouseup', 'mousemove', 'click', 'touchstart', 'touchend', 'touchmove', 'wheel', 'pointerdown', 'pointerup', 'keydown', 'keyup'].forEach(function(n) { tapa.addEventListener(n, function(e) { e.stopPropagation(); }); });
+		var c = crear('div', '', null, tapa), fin = Date.now() + segundos * 1000;
+		tapa.setAttribute('role', 'alert');
+		crear('b', '', t('Se perdió la conexión', 'Connection lost'), c);
+		crear('span', '', t('Tu invasión espera. Reconectando…', 'Your invasion is waiting. Reconnecting…'), c);
+		var r = crear('i', '', '', c);
+		function pinta() { var s = Math.max(0, Math.ceil((fin - Date.now()) / 1000)); r.textContent = String(s / 60 | 0).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+		pinta(); tapaReloj = setInterval(pinta, 500);
 	}
 	function avisoJuego(m) { if (raiz) decir(m, 5000); else if (window.EANDA_AVISO) window.EANDA_AVISO(m); }
 	var entregando = false;
@@ -457,9 +523,10 @@ var Amigos = (function() {
 		entregando = true;
 		try {
 			var uid = function(x) { return Object.assign({}, x, { uid: numero(x.de || x.amigo) }); };
-			var ids = window.EANDA_ENTREGA((b.ayudas || []).map(uid), (b.entregas || []).map(uid));
+			var ids = window.EANDA_ENTREGA((b.ayudas || []).map(uid), (b.entregas || []).map(uid), peleas(b.invasiones));
 			// La isla o la lista de amigos todavia se estan armando.
 			if (!ids) { entregando = false; setTimeout(function() { entregar(b); }, 3000); return; }
+			sosten++;
 			if (ids.length && await guardarYa()) {
 				var r = await Nube.rpc('empires_recibido', { _ids: ids });
 				if (r.ok && r.datos && r.datos.listos && window.EANDA_RECIBIDO) window.EANDA_RECIBIDO(r.datos.listos);
@@ -480,7 +547,10 @@ var Amigos = (function() {
 	function empezar() {
 		if (!Nube.activa()) return;
 		leer();
-		setInterval(function() { if (!document.hidden && Nube.activa() && !ocupado) leer(); }, 60000);
+		leerFoto();
+		if (window.Chat) Chat.revisar();
+		setInterval(function() { if (!document.hidden && Nube.activa() && !ocupado) { leer(); if (window.Chat) Chat.revisar(); } }, 60000);
 	}
-	return { abrir: abrir, cerrar: cerrar, empezar: empezar, visitar: visitar, ayudar: ayudar, solicitar: solicitarA, abierta: function() { return !!raiz; }, codigo: codigo };
+	return { todos: function() { return datos.amigos; }, nombre: function(id) { var e = datos.amigos.filter(function(x) { return x.id == id; })[0]; return e ? imperio(e) : ''; },
+		foto: function(id) { var c = yo() && id == yo().id ? miFoto : fotos[id] && fotos[id].c; return c ? copia(c) : null; }, abrir: abrir, cerrar: cerrar, empezar: empezar, visitar: visitar, invasion: invasion, corte: corte, sostener: sostener, ayudar: ayudar, solicitar: solicitarA, abierta: function() { return !!raiz; }, codigo: codigo };
 })();

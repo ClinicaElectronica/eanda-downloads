@@ -130,3 +130,11 @@
 #amigos .alto .pie .casilla { width: 48px; height: 48px; margin-right: 8px; }
 #amigos .alto .pie .casilla.si::after { left: 13px; top: 2px; width: 14px; height: 29px; border-width: 0 8px 8px 0; }
 #amigos .alto .aviso { top: 1240px; width: max-content; max-width: 780px; }
+
+/* Se corto la conexion en una invasion: cubre el juego mientras vuelve. */
+.corte { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(20, 8, 4, .55); touch-action: none; }
+.corte > div { width: min(420px, calc(100vw - 40px)); padding: 20px 24px; border: 14px solid transparent; border-image: url(amigos/marco.webp) 40 fill / 18px; text-align: center; font-family: "Aliados", "Open Sans", Roboto, Arial, sans-serif; font-weight: 800; color: #3f1510; }
+.corte b, .corte span, .corte i { display: block; }
+.corte b { font-size: 24px; }
+.corte span { margin: 8px 0; font-size: 16px; }
+.corte i { font-style: normal; font-size: 44px; line-height: 1.1; font-variant-numeric: tabular-nums; }

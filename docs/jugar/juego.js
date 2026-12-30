@@ -1854,7 +1854,7 @@ ApplicationMain.main = function() {
 };
 ApplicationMain.create = function(config) {
 	var app = new openfl_display_Application();
-	app.meta.h["build"] = "42";
+	app.meta.h["build"] = "43";
 	app.meta.h["company"] = "EANDA";
 	app.meta.h["file"] = "juego";
 	app.meta.h["name"] = "Empires";
@@ -2261,7 +2261,7 @@ openfl_Vector.ofArray_as3isolib_graphics_IFill = function(array) {
 	}
 	return vector;
 };
-openfl_Vector.ofArray_as3isolib_graphics_IStroke = function(array) {
+openfl_Vector.ofArray_mx_core_IFactory = function(array) {
 	var vector = openfl_Vector.toObjectVector(null);
 	var _g = 0;
 	var _g1 = array.length;
@@ -2271,7 +2271,7 @@ openfl_Vector.ofArray_as3isolib_graphics_IStroke = function(array) {
 	}
 	return vector;
 };
-openfl_Vector.ofArray_mx_core_IFactory = function(array) {
+openfl_Vector.ofArray_as3isolib_graphics_IStroke = function(array) {
 	var vector = openfl_Vector.toObjectVector(null);
 	var _g = 0;
 	var _g1 = array.length;
@@ -2919,6 +2919,8 @@ var openfl_display_DisplayObject = function() {
 	this.__sombraEn = -1;
 	this.__sombra = false;
 	this.__otro = true;
+	this.__cacheY = 0;
+	this.__cacheX = 0;
 	this.__atrasado = false;
 	this.__sucio = true;
 	this.__quietoEn = 0;
@@ -3054,6 +3056,8 @@ openfl_display_DisplayObject.prototype = $extend(openfl_events_EventDispatcher.p
 	,__quietoEn: null
 	,__sucio: null
 	,__atrasado: null
+	,__cacheX: null
+	,__cacheY: null
 	,__otro: null
 	,__sombra: null
 	,__sombraEn: null
@@ -34571,6 +34575,7 @@ core_entities_components_PVPOccupationMarkerHomeComponent.prototype = $extend(co
 				_loc7_ = new core_entities_components_utils_YieldHelper();
 				_loc7_.initFromData(_loc3_,_loc6_);
 				_loc7_.execute(_loc5_,_loc3_);
+				rte_Invasiones.premio(_loc3_,_loc6_);
 			}
 			param1.stopPropagation();
 			param1.stopImmediatePropagation();
@@ -35418,6 +35423,7 @@ core_entities_components_PillageableComponent.prototype = $extend(zlabs_entity_E
 					_loc7_ = new core_entities_components_utils_YieldHelper();
 					_loc7_.initFromData(_loc6_,_loc2_);
 					_loc7_.execute(_loc4_,_loc6_,false,false,this.get_owner());
+					rte_Invasiones.premio(_loc6_,_loc2_);
 				}
 			}
 		}
@@ -44824,6 +44830,7 @@ core_entities_components_behaviors_states_AutoDialogState.prototype = $extend(co
 			}
 			_loc8_ = this.get_updateHelper().get_currentProgress() + _loc3_ / this.m_durationSeconds.get_absolute();
 			this.get_updateHelper().setProgress(_loc8_);
+			rte_Refuerzos.adelantar(ASAny.getPropertyOrBoundMethod(_loc2_,"id"),_loc3_);
 		}
 	}
 	,showSpeedupScreen: function() {
@@ -44869,6 +44876,9 @@ core_entities_components_behaviors_states_AutoDialogState.prototype = $extend(co
 		this.onCloseClick(null);
 		var _loc2_ = this.get_stateMachine().get_propertyBag().getProperty(this.userDataProperty,null);
 		var _loc3_ = this.get_stateMachine().get_propertyBag().getProperty(this.dataProperty,null);
+		if(rte_Refuerzos.prisa(ASAny.getPropertyOrBoundMethod(_loc2_,"id"),this.get_stateMachine().get_referenceItemName())) {
+			return;
+		}
 		if(_loc3_.isResearchItem()) {
 			var value = core_ZGlobal.gameSettings.getItemByName(this.get_stateMachine().get_researchItemName(),core_gameobjects_GameItem);
 			_loc4_ = ((value) instanceof core_gameobjects_GameItem) ? value : null;
@@ -51506,6 +51516,9 @@ core_entities_components_utils_MultiHarvestHelper.prototype = {
 		this.setHighlightEnabled(false);
 	}
 	,setHighlightEnabled: function(param1) {
+		if(this.m_owner == null) {
+			return;
+		}
 		var _loc2_ = param1 ? "filterMultiHarvestHighlightOn" : "filterMultiHarvestHighlightOff";
 		var _loc3_ = new zlabs_events_WorldEvent("filterEffectEvent",_loc2_);
 		this.m_owner.get_eventDispatcher().dispatchEvent(_loc3_);
@@ -61061,6 +61074,16 @@ core_gamemode_battle_GMBattle.prototype = $extend(core_gamemode_GMDefault.protot
 		return true;
 	}
 	,onPause: function(param1) {
+		var tmp;
+		if(this.m_isChallenge) {
+			var d = ASAny.getPropertyOrBoundMethod(param1.eventData,"inPreBattle");
+			tmp = !Boolean(d);
+		} else {
+			tmp = false;
+		}
+		if(tmp && rte_Invasiones.pausar()) {
+			return;
+		}
 		this.m_pause = true;
 		var this1 = ASAny.getPropertyOrBoundMethod(param1.eventData,"inPreBattle");
 		this.m_pausedInPreBattle = Boolean(this1);
@@ -81334,7 +81357,7 @@ core_managers_ChallengeModeManager.prototype = {
 		if(param2 == null) {
 			param2 = false;
 		}
-		var _loc3_ = "fleet_" + param1 + "_ai";
+		var _loc3_ = rte_Invasiones.continuar(param1,"fleet_" + param1 + "_ai");
 		if(this.loadExistingInProgressFleetChallenge(_loc3_)) {
 			return false;
 		}
@@ -81364,6 +81387,9 @@ core_managers_ChallengeModeManager.prototype = {
 		return this.startChallenge(_loc2_);
 	}
 	,startChallenge: function(param1) {
+		if(rte_Invasiones.ocupado()) {
+			return false;
+		}
 		var _loc2_ = null;
 		var _loc3_ = null;
 		if(openfl_utils_Object.__neq(param1,null)) {
@@ -81643,7 +81669,7 @@ core_managers_ChallengeModeManager.prototype = {
 	,cantInvadeAreaImmunePopup: function() {
 		if(!this.m_cantInvadeDialogUp) {
 			this.m_cantInvadeDialogUp = true;
-			zlabs_managers_PopupManager.get_instance().push(displays_popups_genericPopup_GenericPopup1B.NewOk(utils_ZGameUtils.ZlocT("Dialogs","CantInvadeAreaImmuneMessage"),utils_ZGameUtils.ZlocT("Dialogs","CantInvadeAreaImmuneTitle"),$bind(this,this.onAreaImmuneDialogClosed)));
+			zlabs_managers_PopupManager.get_instance().push(displays_popups_genericPopup_GenericPopup1B.NewOk(rte_Invasiones.motivo() != null ? rte_Invasiones.motivo() : utils_ZGameUtils.ZlocT("Dialogs","CantInvadeAreaImmuneMessage"),utils_ZGameUtils.ZlocT("Dialogs","CantInvadeAreaImmuneTitle"),$bind(this,this.onAreaImmuneDialogClosed)));
 		}
 	}
 	,onImmunityDialogClosed: function(param1) {
@@ -88193,6 +88219,7 @@ core_managers_PVPManager.prototype = $extend(openfl_events_EventDispatcher.proto
 						_loc13_ = utils_ZGameRandom.get_rewardInstance().float();
 						_loc12_.saveRandomFloat(_loc13_);
 						_loc12_.execute(_loc11_,_loc7_);
+						rte_Invasiones.premio(_loc7_,1);
 						_loc9_.destroy();
 					}
 				}
@@ -89785,6 +89812,7 @@ core_managers_PVPManager.prototype = $extend(openfl_events_EventDispatcher.proto
 		}
 	}
 	,onBattleComplete: function(param1) {
+		rte_Invasiones.resultado(param1.eventData);
 		var _loc4_ = null;
 		var _loc5_ = null;
 		var this1 = ASAny.getPropertyOrBoundMethod(param1.eventData,"playerUID");
@@ -94607,11 +94635,14 @@ core_managers_animationManager_Animation.prototype = {
 		return this.m_pausable;
 	}
 	,getData: function(param1) {
+		var _gthis = this;
 		if(this.m_data != null) {
 			this.loadImageData();
 			this.m_data = null;
 		}
-		return this.m_spriteSheetComponent.getFrame(param1);
+		return rte_Cuadros.animado(function() {
+			return _gthis.m_spriteSheetComponent.getFrame(param1);
+		});
 	}
 	,__class__: core_managers_animationManager_Animation
 	,__properties__: {get_pausable:"get_pausable",get_movie:"get_movie",get_useLastOffset:"get_useLastOffset",get_sounds:"get_sounds",get_rootPoint:"get_rootPoint",get_numFrames:"get_numFrames",get_url:"get_url",get_selectable:"get_selectable",get_randomStart:"get_randomStart",get_frameTime:"get_frameTime",get_looping:"get_looping",get_loopCount:"get_loopCount"}
@@ -117367,6 +117398,9 @@ core_managers_viralsManager_ViralsManager.prototype = {
 		return _loc2_;
 	}
 	,requestRepelInvasionHelp: function(param1) {
+		if(rte_Invasiones.ayuda(param1)) {
+			return true;
+		}
 		if(zlabs_managers_WindowManager.isFullScreen()) {
 			zlabs_managers_WindowManager.toggleFullScreen();
 		}
@@ -142743,7 +142777,7 @@ core_ui_menuitem_FriendsBarMessageTabUIItem.prototype = {
 		return this.m_combatToasterEnabled;
 	}
 	,setMaxWidth: function(param1) {
-		param1 = Math.min(550,Math.max(160,param1));
+		param1 = Math.min(550,Math.max(160,param1 - 52.0));
 		this.m_maxWidth = param1;
 		var this1 = param1 - (ASAny.getPropertyOrBoundMethod(ASAny.leer(this.m_toaster,"messageTabL_mc"),"width") + ASAny.getPropertyOrBoundMethod(ASAny.leer(this.m_toaster,"messageTabR_mc"),"width"));
 		param1 = Number(((this1) instanceof Xml) || ((this1) instanceof Array) ? rte_RteXml.texto(this1) : this1);
@@ -144005,6 +144039,8 @@ var core_ui_menuitem_OptionUIItem = function(param1) {
 	core_ui_menuitem_MenuItem.call(this,param1);
 	this.m_displayObject = new zgame_assets_ui_optionMenu_OptionMenu2();
 	this.addChild(this.m_displayObject);
+	rte_Chat.poner(this.m_displayObject,ASAny.leer(this.m_displayObject,"store_bt"));
+	rte_SombraFija.poner(this.m_displayObject);
 	(ASAny.getPropertyOrBoundMethod(ASAny.leer(this.m_displayObject,"inventory_bt"),"addEventListener"))("click",$bind(this,this.onDisplayInventory),false,0,true);
 	(ASAny.getPropertyOrBoundMethod(ASAny.leer(this.m_displayObject,"store_bt"),"addEventListener"))("click",$bind(this,this.onDisplayStore),false,0,true);
 	(ASAny.getPropertyOrBoundMethod(ASAny.leer(this.m_displayObject,"edit_bt"),"addEventListener"))("click",$bind(this,this.onDisplayEditMenu),false,0,true);
@@ -179195,6 +179231,7 @@ displays_popups_battlelost_BattleLostPopup.prototype = $extend(displays_popups_b
 				_loc9_ = Number(((d) instanceof Xml) || ((d) instanceof Array) ? rte_RteXml.texto(d) : d) | 0;
 				ASAny.___set(_loc1_[_loc9_],"visible",true);
 				ASAny.___set(ASAny.getPropertyOrBoundMethod(_loc1_[_loc9_],"check_mc"),"visible",false);
+				utils_ZGameUtils.hideIfExists(ASAny.getPropertyOrBoundMethod(_loc1_[_loc9_],"discount_tf"));
 				utils_TextFieldUtil.processTextField(ASAny.getPropertyOrBoundMethod(_loc1_[_loc9_],"name_tf"),_loc8_.getFriendlyName(0));
 				utils_ZGameUtils.hideIfExists(ASAny.getPropertyOrBoundMethod(_loc1_[_loc9_],"count_mc"));
 				utils_ZGameUtils.hideIfExists(ASAny.getPropertyOrBoundMethod(_loc1_[_loc9_],"emp_bt"));
@@ -179344,7 +179381,7 @@ displays_popups_battlelost_BattleChallengeLostPopup.prototype = $extend(displays
 		if(this.allowUnitBuyBack()) {
 			return "assets/displays/dialogs/PU_Pvp_Defeat2.swf";
 		}
-		return "assets/displays/dialogs/PU_Pvp_Defeat.swf";
+		return "assets/displays/dialogs/PU_Pvp_Defeat2.swf";
 	}
 	,get_loseTextLabel: function() {
 		var _loc1_ = core_managers_ChallengeModeManager.get_instance().currentChallengerID();
@@ -179360,6 +179397,17 @@ displays_popups_battlelost_BattleChallengeLostPopup.prototype = $extend(displays
 	,setUpPopupUI: function() {
 		var _loc3_ = null;
 		displays_popups_battlelost_BattleDefeatedPopup.prototype.setUpPopupUI.call(this);
+		if(!this.allowUnitBuyBack()) {
+			var _q_ = "emp_bt";
+			utils_ZGameUtils.hideIfExists(ASAny.leer(this.get_screen(),_q_));
+			var _q_ = "orangeButton_02";
+			utils_ZGameUtils.hideIfExists(ASAny.leer(this.get_screen(),_q_));
+			var _q_ = "message_tf";
+			utils_ZGameUtils.hideIfExists(ASAny.leer(this.get_screen(),_q_));
+			var _q_ = "discount_tf";
+			utils_ZGameUtils.hideIfExists(ASAny.leer(this.get_screen(),_q_));
+			utils_TextFieldUtil.processTextField(ASAny.leer(this.get_screen(),"title02_tf"),this.get_numLostUnits() == 0 ? "" : utils_ZGameUtils.ZlocT("Dialogs","WinUnitsLostText",{ "lost" : this.get_numLostUnits(), "total" : this.get_numLostUnits() + this.get_numRemainingUnits()}));
+		}
 		if(core_managers_ChallengeModeManager.get_instance().isNeighborAssist()) {
 			(js_Boot.__cast(this.get_buttons()[0] , core_ui_ZGameButton)).compactText(utils_ZGameUtils.ZlocT("Dialogs","PostRegret"),{ "maxLines" : 1, "minScale" : 0.5, "onFail" : "return"});
 		} else {
@@ -196614,10 +196662,11 @@ displays_screens_PVPRepelGather.prototype = $extend(displays_screens_CrewResizab
 	,m_repelButton: null
 	,m_repelShareButton: null
 	,getAsset: function() {
-		return "assets/displays/dialogs/PU_Pvp_Crew.swf";
+		return "assets/displays/dialogs/PU_Crew.swf";
 	}
 	,onLoadComplete: function(param1) {
 		displays_screens_CrewResizablePopUp.prototype.onLoadComplete.call(this,param1);
+		rte_Refuerzos.botones(this.m_mc,param1);
 		this.initRepelButtons();
 		this.m_repelButton = new core_ui_ZGameButton(ASAny.leer(this.m_mc,"repel_bt"),$bind(this,this.onConfirmClick));
 		this.m_fixedButtonSounds.addButton(this.m_repelButton.m_overlay,sound_ButtonSound.DEFAULT);
@@ -196670,10 +196719,6 @@ displays_screens_PVPRepelGather.prototype = $extend(displays_screens_CrewResizab
 	}
 	,onWidthSet: function(param1) {
 		var _loc2_ = this.get_dialogWidth() - param1;
-		var this1 = this.get_mc();
-		var fh = ASAny.leer(this1,"speechBubble_mc");
-		var this1 = this.get_mc();
-		ASAny.___set(ASAny.leer(this1,"speechBubble_mc"),"width",ASAny.getPropertyOrBoundMethod(fh,"width") + _loc2_);
 		var _loc3_ = 0;
 		if(core_ZGlobal.localizer.get_localeCode() == "ja_JP") {
 			_loc3_ = 10;
@@ -213300,6 +213345,9 @@ displays_screens_neighborScreen_ContextualMenuWrapperAttack.prototype = $extend(
 		return true;
 	}
 	,onAttackClick: function(param1) {
+		if(rte_Invasiones.invadir(this.get_uid())) {
+			return;
+		}
 		if(this.get_checkVictimReactivation() && core_ZGlobal.neighborReactivationNeeded(this.get_uid())) {
 			displays_popups_ReactivationGiftPopup.show(this.get_uid());
 			return;
@@ -213328,6 +213376,7 @@ var displays_screens_neighborScreen_ContextualMenuWrapperAlly = function(param1,
 	var _loc5_ = 0;
 	var _loc6_ = null;
 	displays_screens_neighborScreen_ContextualMenuWrapperAttack.call(this,param1,param2,zgame_assets_ui_friendBar_ContextualMenu2);
+	rte_Adelantar.amigo(this.get_uid());
 	this.setupTextLink(ASAny.leer(this.get_mc(),"sendGift"),utils_ZGameUtils.ZlocT("Main","ContextMenuSendGiftButton"));
 	this.setupTextLink(ASAny.leer(this.get_mc(),"requestMetal"),utils_ZGameUtils.ZlocT("Main","ContextMenuRequestMetalButton"));
 	var _loc3_ = core_managers_PVPManager.get_instance().getPlayerInvasionInfoForNeighbor(this.get_uid());
@@ -213531,6 +213580,7 @@ displays_screens_neighborScreen_ContextualMenuWrapperAlly.prototype = $extend(di
 		this.createAndPositionPane(Contextual6_$mc);
 		this.m_button1 = new core_ui_ZGameButton(ASAny.leer(this.m_pane,"redButton_01"),$bind(this,this.onAttackClick),1);
 		this.m_button1.set_text(utils_ZGameUtils.ZlocT("Main","ContextMenuContinueAttackButton"));
+		rte_Invasiones.cuenta(this.m_button1,this.get_uid());
 		this.get_buttonSounds().addButton(this.m_button1.m_overlay,sound_ButtonSound.DEFAULT);
 	}
 	,setUpAttackPane: function() {
@@ -213591,12 +213641,9 @@ displays_screens_neighborScreen_ContextualMenuWrapperAlly.prototype = $extend(di
 		}
 		utils_TextFieldUtil.processTextField(ASAny.leer(_loc2_,"generic_tf"),utils_ZGameUtils.ZlocT("Main","ContextMenuAttackButton"));
 		core_ui_Tooltip.subscribe(_loc2_,utils_ZGameUtils.ZlocT("Main",param1,{ "level" : core_managers_PVPManager.get_pvpMinLevel()}));
+		rte_Amigos.apagado(_loc2_,utils_ZGameUtils.ZlocT("Main",param1,{ "level" : core_managers_PVPManager.get_pvpMinLevel()}));
 	}
 	,setupContextSensitivePanes: function(param1) {
-		if(rte_Amigos.esReal(param1)) {
-			this.setupVisitOnlyPane();
-			return;
-		}
 		if(!core_managers_PVPManager.canLevelParticipate(core_ZGlobal.player.get_level())) {
 			this.setupDisabledInvadeButton("ContextMenuAttackerLevelRestricted");
 			return;
@@ -228117,6 +228164,9 @@ displays_screens_requests_RequestInvasionHelpDialog.prototype = $extend(displays
 	,m_locBody: null
 	,m_iconUrl: null
 	,sendRequest: function(param1) {
+		if(rte_Invasiones.reforzar(param1,this.m_invasionId)) {
+			return;
+		}
 		engine_managers_TransactionManager.addTransaction(new transactions_TRequestInvasionHelp(param1,this.m_invasionId,"invasion_help"));
 	}
 	,__class__: displays_screens_requests_RequestInvasionHelpDialog
@@ -268489,7 +268539,7 @@ var lime_utils_AssetCache = function() {
 	this.audio = new haxe_ds_StringMap();
 	this.font = new haxe_ds_StringMap();
 	this.image = new haxe_ds_StringMap();
-	this.version = 343274;
+	this.version = 361350;
 };
 $hxClasses["lime.utils.AssetCache"] = lime_utils_AssetCache;
 lime_utils_AssetCache.__name__ = "lime.utils.AssetCache";
@@ -272726,7 +272776,9 @@ openfl_display_DisplayObjectRenderer.prototype = $extend(openfl_events_EventDisp
 					needRender = true;
 				}
 			}
-			var updateTransform = needRender || !displayObject.__cacheBitmap.__worldTransform.equals(displayObject.__worldTransform);
+			var lugar = displayObject.__renderTransform;
+			var igual = displayObject.__cacheBitmap != null && displayObject.__cacheX == lugar.tx && displayObject.__cacheY == lugar.ty && displayObject.__cacheBitmap.__worldTransform.equals(displayObject.__worldTransform);
+			var updateTransform = needRender || !igual;
 			var hasFilters = displayObject.__filters != null;
 			if(renderer.__type == "dom" && !hasFilters) {
 				return false;
@@ -272798,7 +272850,7 @@ openfl_display_DisplayObjectRenderer.prototype = $extend(openfl_events_EventDisp
 					}
 				}
 			}
-			if(needRender && hasFilters && this.__type == "opengl" && displayObject.__cacheBitmap != null && displayObject.__cacheBitmapData != null && displayObject.__cacheBitmapMatrix != null && window.performance.now() - displayObject.__brilloEn < 45 && displayObject.opaqueBackground == displayObject.__cacheBitmapBackground && displayObject.__cacheBitmap.__worldTransform.equals(displayObject.__worldTransform)) {
+			if(needRender && hasFilters && this.__type == "opengl" && displayObject.__cacheBitmap != null && displayObject.__cacheBitmapData != null && displayObject.__cacheBitmapMatrix != null && window.performance.now() - displayObject.__brilloEn < 45 && displayObject.opaqueBackground == displayObject.__cacheBitmapBackground && igual) {
 				needRender = false;
 				updateTransform = false;
 				displayObject.__brilloFalta = true;
@@ -272957,6 +273009,8 @@ openfl_display_DisplayObjectRenderer.prototype = $extend(openfl_events_EventDisp
 			}
 			if(updateTransform || needRender) {
 				displayObject.__cacheBitmap.__worldTransform.copyFrom(displayObject.__worldTransform);
+				displayObject.__cacheX = lugar.tx;
+				displayObject.__cacheY = lugar.ty;
 				if(bitmapMatrix == displayObject.__renderTransform) {
 					displayObject.__cacheBitmap.__renderTransform.identity();
 					displayObject.__cacheBitmap.__renderTransform.scale(1 / pixelRatio,1 / pixelRatio);
@@ -326845,7 +326899,7 @@ zlabs_rendering_rendering2D_spritesheet_SpriteContainerComponent.prototype = $ex
 			throw new openfl_errors_Error("No frames loaded");
 		}
 		if(this._defaultCenter) {
-			this._center = new openfl_geom_Point((js_Boot.__cast(this.frames[0] , openfl_display_BitmapData)).width * 0.5,(js_Boot.__cast(this.frames[0] , openfl_display_BitmapData)).height * 0.5);
+			this._center = rte_Cuadros.centro(this.frames);
 		}
 	}
 	,getRawFrame: function(param1) {
@@ -326858,7 +326912,7 @@ zlabs_rendering_rendering2D_spritesheet_SpriteContainerComponent.prototype = $ex
 		if(param1 < 0 || param1 >= this.get_rawFrameCount()) {
 			return null;
 		}
-		return this.frames[param1];
+		return rte_Cuadros.ver(this.frames,param1);
 	}
 	,generateFrameNotes: function() {
 		var _loc3_ = 0;
@@ -327756,17 +327810,7 @@ zlabs_rendering_rendering2D_spritesheet_SpriteSheetComponent.prototype = $extend
 			_loc1_ = a;
 			_loc1_[0] = this.get_imageData();
 		} else {
-			var length = this._divider.get_frameCount();
-			var a = [];
-			a.length = length;
-			_loc1_ = a;
-			_loc2_ = 0;
-			while(_loc2_ < this._divider.get_frameCount()) {
-				_loc3_ = this._divider.getFrameArea(_loc2_);
-				_loc1_[_loc2_] = new openfl_display_BitmapData(_loc3_.width | 0,_loc3_.height | 0,true);
-				(ASAny.getPropertyOrBoundMethod(_loc1_[_loc2_],"copyPixels"))(this.get_imageData(),_loc3_,new openfl_geom_Point(0,0));
-				++_loc2_;
-			}
+			_loc1_ = rte_Cuadros.de(this.get_imageData(),this._divider);
 		}
 		return _loc1_;
 	}
@@ -329740,6 +329784,122 @@ resources_PostLoadManager.prototype = {
 	}
 	,__class__: resources_PostLoadManager
 };
+var rte_Adelantar = function() { };
+$hxClasses["rte.Adelantar"] = rte_Adelantar;
+rte_Adelantar.__name__ = "rte.Adelantar";
+rte_Adelantar.ahora = function() {
+	return window.performance.now();
+};
+rte_Adelantar.empezar = function() {
+	haxe_Timer.delay(rte_Adelantar.steele,12000);
+};
+rte_Adelantar.steele = function() {
+	if(rte_Tapa.puesta) {
+		haxe_Timer.delay(rte_Adelantar.steele,5000);
+		return;
+	}
+	var s = Reflect.field(rte_reglas_Reglas.allies,Std.string(rte_reglas_Reglas.STEELE_ID));
+	if(s != null) {
+		rte_Adelantar.dibujos(s.objects);
+	}
+};
+rte_Adelantar.amigo = function(uid) {
+	if(!rte_Amigos.esReal(uid) || rte_Adelantar.isla != null && rte_Adelantar.isla.uid == uid && rte_Adelantar.ahora() - rte_Adelantar.isla.hora < 45000) {
+		return;
+	}
+	var a = window.Amigos;
+	if(a == null) {
+		return;
+	}
+	var esta = { uid : uid, hora : rte_Adelantar.ahora(), p : a.visitar(uid,true).then(function(x) {
+		return x;
+	},function(_) {
+		return null;
+	})};
+	rte_Adelantar.isla = esta;
+	esta.p.then(function(x) {
+		if(x == null && rte_Adelantar.isla == esta) {
+			rte_Adelantar.isla = null;
+		}
+	});
+};
+rte_Adelantar.tomar = function(uid) {
+	var i = rte_Adelantar.isla;
+	if(i == null || i.uid != uid || rte_Adelantar.ahora() - i.hora > 45000) {
+		return null;
+	}
+	rte_Adelantar.isla = null;
+	return i.p;
+};
+rte_Adelantar.dibujos = function(objetos) {
+	if(!((objetos) instanceof Array)) {
+		return;
+	}
+	var nombres_h = Object.create(null);
+	var _g = 0;
+	var _g1 = objetos;
+	while(_g < _g1.length) {
+		var o = _g1[_g];
+		++_g;
+		if(o != null && o.itemName != null) {
+			nombres_h[o.itemName] = true;
+		}
+	}
+	var h = nombres_h;
+	var n_h = h;
+	var n_keys = Object.keys(h);
+	var n_length = n_keys.length;
+	var n_current = 0;
+	while(n_current < n_length) {
+		var n = n_keys[n_current++];
+		var i = rte_reglas_Reglas.lookup_item_by_name(n);
+		if(i == null || i.image == null) {
+			continue;
+		}
+		var l = ((i.image) instanceof Array) ? i.image : [i.image];
+		var de = 0;
+		var _g = 0;
+		while(_g < l.length) {
+			var d = l[_g];
+			++_g;
+			var u = Reflect.field(d,"-url");
+			var cual = Std.string(Reflect.field(d,"-name"));
+			if(u == null || u.indexOf(".swf/") < 0 || u.indexOf("Bldg_Buildup") >= 0 || new EReg("^b\\d_","").match(cual)) {
+				continue;
+			}
+			if(Object.prototype.hasOwnProperty.call(rte_Adelantar.vistos.h,u)) {
+				continue;
+			}
+			rte_Adelantar.vistos.h[u] = true;
+			rte_Adelantar.cola.push(u);
+			if(++de >= 2) {
+				break;
+			}
+		}
+	}
+	if(!rte_Adelantar.andando && rte_Adelantar.cola.length > 0) {
+		rte_Adelantar.andando = true;
+		haxe_Timer.delay(rte_Adelantar.seguir,60);
+	}
+};
+rte_Adelantar.seguir = function() {
+	if(rte_Adelantar.cola.length == 0) {
+		rte_Adelantar.andando = false;
+		return;
+	}
+	if(rte_Tapa.puesta || window.document.hidden || !core_ZGlobal.isHome()) {
+		haxe_Timer.delay(rte_Adelantar.seguir,1000);
+		return;
+	}
+	var u = core_ZGlobal.getAssetURL(rte_Adelantar.cola.shift());
+	rte_graficos_Graficos.atras(HxOverrides.substr(u,0,u.indexOf(".swf") + 4));
+	try {
+		rte_Adelantar.guardados.push(displays_ImageLoaderFactory.CreateImageLoader(u));
+	} catch( _g ) {
+		haxe_NativeStackTrace.lastError = _g;
+	}
+	haxe_Timer.delay(rte_Adelantar.seguir,150);
+};
 var rte_Amigos = function() { };
 $hxClasses["rte.Amigos"] = rte_Amigos;
 rte_Amigos.__name__ = "rte.Amigos";
@@ -329782,6 +329942,12 @@ rte_Amigos.empezar = function() {
 	w.EANDA_AMIGOS = rte_Amigos.recibir;
 	w.EANDA_AVISO = rte_Pantalla.aviso;
 	w.EANDA_ENTREGA = rte_Amigos.entregar;
+	w.EANDA_MIFOTO = function(url) {
+		if(core_ZGlobal.player != null) {
+			var tmp = url == null ? rte_Amigos.sinFoto() : url;
+			core_ZGlobal.player.snUser.picture = tmp;
+		}
+	};
 	w.EANDA_RECIBIDO = rte_reglas_Visitas.olvidar;
 	w.EANDA_NOMBRE = rte_Amigos.nombreDe;
 	w.EANDA_SONAR = function(_) {
@@ -329812,6 +329978,7 @@ rte_Amigos.empezar = function() {
 	if(w.Amigos != null) {
 		w.Amigos.empezar();
 	}
+	rte_Adelantar.empezar();
 };
 rte_Amigos.ventana = function(vista) {
 	var a = window.Amigos;
@@ -329846,13 +330013,27 @@ rte_Amigos.traerIsla = function(uid,listo) {
 		listo(null);
 		return;
 	}
-	a.visitar(uid).then(function(x) {
-		return x;
-	},function(_) {
-		return null;
-	}).then(function(x) {
-		listo(x);
-	});
+	var ya = rte_Adelantar.tomar(uid);
+	var traer = function() {
+		a.visitar(uid).then(function(x) {
+			return x;
+		},function(_) {
+			return null;
+		}).then(function(x) {
+			listo(x);
+		});
+	};
+	if(ya == null) {
+		traer();
+	} else {
+		ya.then(function(x) {
+			if(x == null) {
+				traer();
+			} else {
+				listo(x);
+			}
+		});
+	}
 };
 rte_Amigos.ayudar = function(uid,objeto,tipo) {
 	var a = rte_Amigos.pagina();
@@ -329881,6 +330062,21 @@ rte_Amigos.despues = function(uid) {
 	rte_Amigos.regalos();
 	return true;
 };
+rte_Amigos.apagado = function(b,motivo) {
+	var e = zlabs_Zlab.get_mainStage();
+	var toca = null;
+	toca = function(_) {
+		if(b.stage == null) {
+			e.removeEventListener("mouseDown",toca,true);
+			return;
+		}
+		var r = b.getBounds(e);
+		if(r.contains(e.get_mouseX(),e.get_mouseY())) {
+			rte_Pantalla.aviso(motivo);
+		}
+	};
+	e.addEventListener("mouseDown",toca,true);
+};
 rte_Amigos.regalos = function() {
 	rte_Amigos.dicho("Los regalos y el mercado entre amigos llegarán en otra actualización.","Gifts and the market between friends will arrive in another update.");
 };
@@ -329902,11 +330098,11 @@ rte_Amigos.nombreDe = function(nombre) {
 rte_Amigos.llegoAyuda = function(uid,id) {
 	dispatchers_MessageDispatcher.get_instance().dispatchEvent(new zlabs_events_WorldEvent("visitorHelpUpdate",{ helper : uid, objid : id}));
 };
-rte_Amigos.entregar = function(ayudas,entregas) {
+rte_Amigos.entregar = function(ayudas,entregas,invasiones) {
 	if(rte_Amigos.firma == null || core_ZGlobal.player == null || core_managers_visitorManager_VisitorManager.instance == null) {
 		return null;
 	}
-	var listos = [];
+	var listos = rte_Invasiones.recibir(invasiones);
 	var _g = 0;
 	while(_g < ayudas.length) {
 		var a = ayudas[_g];
@@ -329929,11 +330125,18 @@ rte_Amigos.entregar = function(ayudas,entregas) {
 		if(e.clase != "pieza" && amigo == null) {
 			continue;
 		}
+		if(e.clase == "prisa" && !core_ZGlobal.isHome()) {
+			continue;
+		}
 		listos.push(e.id);
 		if(!rte_reglas_Visitas.recibir(e.id)) {
 			continue;
 		}
-		if(e.clase == "pieza") {
+		if(e.clase == "refuerzo") {
+			rte_Invasiones.refuerzo(uid,e.nombre);
+		} else if(e.clase == "prisa") {
+			rte_Refuerzos.llego(uid,e.objeto);
+		} else if(e.clase == "pieza") {
 			var codigo = rte_reglas_Visitas.darPieza(uid,e.nombre);
 			if(codigo == null) {
 				continue;
@@ -330087,6 +330290,10 @@ rte_Amigos.retratar = function(j,a) {
 	if(f != null) {
 		f.snUser.picture = a.imagen;
 	}
+	var h = core_ZGlobal.hostPlayer;
+	if(h != null && Std.string(h.get_uid()) == a.uid) {
+		h.snUser.picture = a.imagen;
+	}
 	var _g = 0;
 	var _g1 = j.m_recommendedFriends;
 	while(_g < _g1.length) {
@@ -330213,6 +330420,175 @@ rte_Entrega.prototype = $extend(engine_transactions_Transaction.prototype,{
 	}
 	,__class__: rte_Entrega
 });
+var rte_Chat = function() { };
+$hxClasses["rte.Chat"] = rte_Chat;
+rte_Chat.__name__ = "rte.Chat";
+rte_Chat.poner = function(m,vecino) {
+	window.EANDA_CHAT = rte_Chat.contar;
+	var marco = new openfl_display_Sprite();
+	var g = marco.get_graphics();
+	rte_Chat.boton = new openfl_display_Sprite();
+	rte_Chat.techo(g,9062924,-5.4,31.6);
+	rte_Chat.techo(g,14715422,-4.4,31.6);
+	rte_Chat.techo(g,16447732,-3.0,43.5);
+	rte_Chat.celda(rte_Chat.boton.get_graphics());
+	rte_Chat.globos(rte_Chat.boton.get_graphics());
+	rte_Chat.vivo(rte_Chat.boton);
+	marco.addChild(rte_Chat.boton);
+	marco.set_x(vecino.get_x() - 52.0 - 1.5);
+	marco.set_y(vecino.get_y());
+	m.addChildAt(marco,0);
+	marco.addEventListener("enterFrame",function(_) {
+		var v = vecino.get_visible() && (rte_Chat.redondo == null || rte_Chat.redondo.parent == null);
+		if(marco.get_visible() != v) {
+			marco.set_visible(v);
+		}
+	});
+	rte_Chat.pintarGlobo();
+};
+rte_Chat.clasico = function(b,ancho) {
+	rte_Chat.redondo = b;
+	rte_Chat.anchoRedondo = ancho;
+	rte_Chat.vivo(b);
+	rte_Chat.pintarGlobo();
+};
+rte_Chat.vivo = function(b) {
+	b.set_buttonMode(true);
+	b.mouseChildren = false;
+	var claro = new openfl_geom_ColorTransform(1.12,1.12,1.12);
+	var normal = new openfl_geom_ColorTransform();
+	var hundido = new openfl_geom_ColorTransform(0.86,0.86,0.86);
+	b.addEventListener("rollOver",function(_) {
+		b.get_transform().set_colorTransform(claro);
+	});
+	b.addEventListener("rollOut",function(_) {
+		b.get_transform().set_colorTransform(normal);
+	});
+	b.addEventListener("mouseDown",function(_) {
+		b.get_transform().set_colorTransform(hundido);
+	});
+	b.addEventListener("mouseUp",function(_) {
+		b.get_transform().set_colorTransform(claro);
+	});
+	b.addEventListener("click",function(e) {
+		e.stopPropagation();
+		rte_Chat.abrir();
+	});
+	core_ui_Tooltip.subscribe(b,"Chat");
+};
+rte_Chat.abrir = function() {
+	var c = window.Chat;
+	try {
+		sound_ButtonSound.getButtonSound(sound_ButtonSound.DEFAULT).play(sound_ButtonSound.ON_CLICK);
+	} catch( _g ) {
+		haxe_NativeStackTrace.lastError = _g;
+	}
+	if(c != null) {
+		c.abrir();
+	}
+};
+rte_Chat.techo = function(g,color,d,fin) {
+	var x = d;
+	var y = d - 0.6;
+	var w = 43 - d * 2;
+	var r = 9 - d * 0.6;
+	g.beginFill(color);
+	g.moveTo(x,fin);
+	g.lineTo(x,y + r + 2);
+	g.curveTo(x,y + 2,x + r,y + 1.4);
+	g.lineTo(x + w - r,y - 0.6);
+	g.curveTo(x + w,y - 0.6,x + w,y + r);
+	g.lineTo(x + w,fin);
+	g.endFill();
+};
+rte_Chat.celda = function(g) {
+	var t = new openfl_geom_Matrix();
+	t.createGradientBox(43,40,Math.PI / 2,0,1);
+	g.lineStyle(1.2,8012560);
+	g.beginGradientFill(0,[16572602,15906670,14716975],[1,1,1],[0,110,255],t);
+	g.drawRoundRect(0.6,1.6,41.8,38.6,13,13);
+	g.endFill();
+	g.lineStyle();
+};
+rte_Chat.globos = function(g) {
+	rte_Chat.burbuja(g,18.5,9,19,14,16763194,15763986,33);
+	rte_Chat.burbuja(g,5.5,14.5,23,16,16777215,13624565,11);
+	g.beginFill(3877408);
+	g.drawCircle(12.,22.6,1.55);
+	g.drawCircle(17.2,22.6,1.55);
+	g.drawCircle(22.4,22.6,1.55);
+	g.endFill();
+};
+rte_Chat.burbuja = function(g,x,y,w,h,arriba,abajo,pico) {
+	var _g = 0;
+	while(_g < 2) {
+		var vuelta = _g++;
+		var e = vuelta == 0 ? 1.7 : 0.0;
+		var t = new openfl_geom_Matrix();
+		t.createGradientBox(w,h,Math.PI / 2,x,y);
+		if(vuelta == 0) {
+			g.beginFill(3022873);
+		} else {
+			g.beginGradientFill(0,[arriba,abajo],[1,1],[40,255],t);
+		}
+		g.drawRoundRect(x - e,y - e,w + e * 2,h + e * 2,11 + e * 2,11 + e * 2);
+		g.endFill();
+		if(vuelta == 0) {
+			g.beginFill(3022873);
+		} else {
+			g.beginFill(abajo);
+		}
+		var s = pico > x + w / 2 ? 1 : -1;
+		g.moveTo(pico - s * (4.5 + e),y + h - 2);
+		g.lineTo(pico + s * (1.5 + e),y + h + 5 + e * 1.4);
+		g.lineTo(pico + s * (1.5 + e),y + h - 2);
+		g.endFill();
+	}
+};
+rte_Chat.contar = function(n) {
+	rte_Chat.cuantos = n;
+	rte_Chat.pintarGlobo();
+};
+rte_Chat.pintarGlobo = function() {
+	var _g = 0;
+	var _g1 = rte_Chat.globos_;
+	while(_g < _g1.length) {
+		var g = _g1[_g];
+		++_g;
+		if(g.parent != null) {
+			g.parent.removeChild(g);
+		}
+	}
+	rte_Chat.globos_ = [];
+	if(rte_Chat.cuantos < 1) {
+		return;
+	}
+	var _g = 0;
+	var _g1 = [{ b : rte_Chat.boton, w : 43.0},{ b : rte_Chat.redondo, w : rte_Chat.anchoRedondo}];
+	while(_g < _g1.length) {
+		var d = _g1[_g];
+		++_g;
+		if(d.b == null) {
+			continue;
+		}
+		var g = new openfl_display_Sprite();
+		var w = rte_Chat.cuantos > 9 ? 22 : 17;
+		g.get_graphics().lineStyle(1.6,4853000);
+		g.get_graphics().beginFill(15601937);
+		g.get_graphics().drawRoundRect(0,0,w,17,17,17);
+		var t = new openfl_text_TextField();
+		t.set_defaultTextFormat(new openfl_text_TextFormat("Arial",11,16777215,true,null,null,null,null,0));
+		t.set_width(w);
+		t.set_height(17);
+		t.set_selectable(false);
+		t.set_text(rte_Chat.cuantos > 99 ? "99" : Std.string(rte_Chat.cuantos));
+		g.addChild(t);
+		g.set_x(d.w - w + 3);
+		g.set_y(-3);
+		d.b.addChild(g);
+		rte_Chat.globos_.push(g);
+	}
+};
 var rte_Clases = function() { };
 $hxClasses["rte.Clases"] = rte_Clases;
 rte_Clases.__name__ = "rte.Clases";
@@ -330698,13 +331074,7 @@ rte_Clasico.poner = function() {
 	rte_Clasico.chat.set_x(p.x);
 	rte_Clasico.chat.set_y(p.y);
 	rte_Clasico.chat.addChild(rte_Clasico.cuadro("chat",w,w));
-	rte_Clasico.chat.set_filters([new openfl_filters_ColorMatrixFilter(utils_ZGameUtils.GRAYSCALE_ARRAY)]);
-	rte_Clasico.chat.set_buttonMode(true);
-	rte_Clasico.chat.addEventListener("click",function(e) {
-		e.stopPropagation();
-		rte_Pantalla.aviso(rte_Idioma.enEspanol() ? "El chat se activará con el multijugador." : "Chat will be enabled with multiplayer.");
-	});
-	rte__$Clasico_ZTooltip.poner(rte_Clasico.chat,rte_Idioma.enEspanol() ? "Chat: se activará con el multijugador" : "Chat: enabled with multiplayer");
+	rte_Chat.clasico(rte_Clasico.chat,w);
 	rte_Clasico.agregarEn(grupo,rte_Clasico.chat,grupo.getChildIndex(ASAny.leer(m,"store_bt")));
 	var b = ASAny.leer(m,"battleButtons_mc");
 	var this1 = ASAny.getPropertyOrBoundMethod(b,"x");
@@ -330885,6 +331255,15 @@ rte_ConexionAmf.siguiente = function() {
 		});
 		return;
 	}
+	if(rte_Invasiones.antesDe(c.peticiones,function() {
+		rte_ConexionAmf.esperando = false;
+		rte_ConexionAmf.cola.shift();
+		rte_ConexionAmf.contestar(c.peticiones,c.respuesta);
+		rte_ConexionAmf.siguiente();
+	})) {
+		rte_ConexionAmf.esperando = true;
+		return;
+	}
 	rte_ConexionAmf.cola.shift();
 	rte_ConexionAmf.contestar(c.peticiones,c.respuesta);
 	if(rte_ConexionAmf.cola.length > 0) {
@@ -330894,7 +331273,7 @@ rte_ConexionAmf.siguiente = function() {
 rte_ConexionAmf.contestar = function(peticiones,respuesta) {
 	var t = window.performance.now();
 	var r = rte_reglas_RteBase.lote(peticiones,function(m) {
-		haxe_Log.trace(m,{ fileName : "apoyo_haxe/rte/ConexionAmf.hx", lineNumber : 56, className : "rte.ConexionAmf", methodName : "contestar"});
+		haxe_Log.trace(m,{ fileName : "apoyo_haxe/rte/ConexionAmf.hx", lineNumber : 65, className : "rte.ConexionAmf", methodName : "contestar"});
 	});
 	rte_reglas_Partida.guardar();
 	rte_ConexionAmf.tiempo += window.performance.now() - t;
@@ -330917,6 +331296,76 @@ rte_ConexionAmf.prototype = $extend(openfl_events_EventDispatcher.prototype,{
 	}
 	,__class__: rte_ConexionAmf
 });
+var rte_Cuadros = function() { };
+$hxClasses["rte.Cuadros"] = rte_Cuadros;
+rte_Cuadros.__name__ = "rte.Cuadros";
+rte_Cuadros.de = function(hoja,divisor) {
+	var n = Reflect.getProperty(divisor,"frameCount");
+	var r = divisor.getFrameArea(0);
+	var clave = n + "/" + Std.string(r) + "/" + Std.string(divisor.getFrameArea(n - 1));
+	var h = hoja;
+	if(h.eandaCuadros == null) {
+		h.eandaCuadros = { };
+	}
+	var l = Reflect.field(h.eandaCuadros,clave);
+	if(l != null) {
+		return l;
+	}
+	var _g = [];
+	var _g1 = 0;
+	var _g2 = n;
+	while(_g1 < _g2) {
+		var i = _g1++;
+		_g.push(null);
+	}
+	l = _g;
+	l.hoja = hoja;
+	var _g = [];
+	var _g1 = 0;
+	var _g2 = n;
+	while(_g1 < _g2) {
+		var i = _g1++;
+		_g.push(divisor.getFrameArea(i).clone());
+	}
+	l.zonas = _g;
+	h.eandaCuadros[clave] = l;
+	return l;
+};
+rte_Cuadros.centro = function(l) {
+	var z = l.zonas;
+	if(z == null) {
+		return new openfl_geom_Point(l[0].width * 0.5,l[0].height * 0.5);
+	} else {
+		return new openfl_geom_Point((z[0].width | 0) * 0.5,(z[0].height | 0) * 0.5);
+	}
+};
+rte_Cuadros.animado = function(f) {
+	rte_Cuadros.limitado = true;
+	var b = f();
+	rte_Cuadros.limitado = false;
+	return b;
+};
+rte_Cuadros.ver = function(l,i) {
+	if(l[i] == null && l.hoja != null) {
+		var t = window.performance.now();
+		if(rte_Cuadros.limitado && rte_Cuadros.gasto > (rte_Tapa.puesta ? 30 : 10)) {
+			return null;
+		}
+		if(!rte_Cuadros.avisado) {
+			rte_Cuadros.avisado = true;
+			haxe_Timer.delay(function() {
+				rte_Cuadros.avisado = false;
+				rte_Cuadros.gasto = 0;
+			},0);
+		}
+		var r = l.zonas[i];
+		var b = new openfl_display_BitmapData(r.width | 0,r.height | 0,true);
+		b.copyPixels(l.hoja,r,rte_Cuadros.origen);
+		l[i] = b;
+		rte_Cuadros.gasto += window.performance.now() - t;
+	}
+	return l[i];
+};
 var rte_Editor = function() { };
 $hxClasses["rte.Editor"] = rte_Editor;
 rte_Editor.__name__ = "rte.Editor";
@@ -331740,6 +332189,935 @@ rte_Idioma.conFichas = function(nuevo,forma) {
 		}
 	});
 };
+var rte_Invasiones = function() { };
+$hxClasses["rte.Invasiones"] = rte_Invasiones;
+rte_Invasiones.__name__ = "rte.Invasiones";
+rte_Invasiones.pagina = function() {
+	return window.Amigos;
+};
+rte_Invasiones.dicho = function(es,en) {
+	rte_Pantalla.aviso(rte_Refuerzos.texto(es,en));
+};
+rte_Invasiones.ahora = function() {
+	return window.performance.now();
+};
+rte_Invasiones.pedir = function(accion,args,listo) {
+	var p = rte_Invasiones.pagina();
+	if(p == null) {
+		listo({ ok : false, mensaje : ""});
+		return;
+	}
+	p.invasion(accion,args).then(function(r) {
+		listo(r);
+	},function(_) {
+		listo({ ok : false, red : true, mensaje : ""});
+	});
+};
+rte_Invasiones.asegurar = function(accion,args,listo,intento) {
+	if(intento == null) {
+		intento = 0;
+	}
+	rte_Invasiones.pedir(accion,args,function(r) {
+		if(!r.ok && (r.red || r.limite) && intento < 25) {
+			haxe_Timer.delay(function() {
+				rte_Invasiones.asegurar(accion,args,listo,intento + 1);
+			},3000);
+			return;
+		}
+		if(listo != null) {
+			listo(r);
+		}
+	});
+};
+rte_Invasiones.nombre = function(uid) {
+	var f = core_ZGlobal.player == null ? null : core_ZGlobal.player.findFriendById(uid);
+	if(f == null) {
+		return rte_Refuerzos.texto("un jugador","a player");
+	} else {
+		return f.get_firstName();
+	}
+};
+rte_Invasiones.invasores = function() {
+	var u = rte_reglas_Reglas.session.user_object;
+	if(u.pvp == null) {
+		u.pvp = { };
+	}
+	if(u.pvp.invaders == null || ((u.pvp.invaders) instanceof Array)) {
+		u.pvp.invaders = { };
+	}
+	return u.pvp.invaders;
+};
+rte_Invasiones.entrada = function(d) {
+	var e = { ts : d.desde, pillTS : d.saqueo, status : d.estado == "ocupada" ? 2 : 1, pos : Std.string(d.x) + "," + Std.string(d.y), size : 5, chID : "inv" + Std.string(d.uidA), eid : d.id};
+	if(d.estado == "ocupada") {
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = d.flota;
+		while(_g1 < _g2.length) {
+			var c = _g2[_g1];
+			++_g1;
+			_g.push(rte_reglas_Reglas.format_player_fleet(c));
+		}
+		e.attacker_fleet = _g;
+	}
+	if(d.uidDefiende != null) {
+		e.dID = d.uidDefiende;
+	}
+	return e;
+};
+rte_Invasiones.deLaIsla = function(lista) {
+	var r = { };
+	if(lista != null) {
+		var _g = 0;
+		while(_g < lista.length) {
+			var d = lista[_g];
+			++_g;
+			r["u" + Std.string(d.uidA)] = rte_Invasiones.entrada(d);
+		}
+	}
+	return r;
+};
+rte_Invasiones.mia = function() {
+	var i = rte_reglas_Visitas.invasionesIsla();
+	if(i == null) {
+		return null;
+	} else {
+		return Reflect.field(i,"u1");
+	}
+};
+rte_Invasiones.llegoIsla = function(uid) {
+	var e = rte_Invasiones.mia();
+	if(e == null || e.status != 1) {
+		return;
+	}
+	rte_Invasiones.defensa(e,uid);
+};
+rte_Invasiones.defensa = function(e,uid) {
+	var xy = Std.string(e.pos).split(",");
+	var zx = Std.parseInt(xy[0]);
+	var zy = Std.parseInt(xy[1]);
+	var r = [];
+	var _g = 0;
+	var _g1 = rte_reglas_Reglas.get_saves();
+	while(_g < _g1.length) {
+		var save = _g1[_g];
+		++_g;
+		var i = save.user_object.userInfo;
+		if(Std.string(i.player.uid) != uid) {
+			continue;
+		}
+		var _g2 = 0;
+		var _g3 = i.world.objects;
+		while(_g2 < _g3.length) {
+			var o = _g3[_g2];
+			++_g2;
+			if(o == null || o.position == null) {
+				continue;
+			}
+			var item = Reflect.field(rte_reglas_RteBase.porNombre,Std.string(o.itemName));
+			if(item == null || item.unit == null || item.defenseRangeX == null) {
+				continue;
+			}
+			var rx = Std.parseInt(item.defenseRangeX);
+			var ry = Std.parseInt(item.defenseRangeY);
+			var p = Std.string(o.position).split(",");
+			var x = Std.parseInt(p[0]) - Math.floor((rx - Std.parseInt(item.sizeX)) / 2);
+			var y = Std.parseInt(p[1]) - Math.floor((ry - Std.parseInt(item.sizeY)) / 2);
+			if(x < zx + 5 && x + rx > zx && y < zy + 5 && y + ry > zy && r.length < 5) {
+				r.push(rte_reglas_Reglas.format_player_fleet(Reflect.field(item,"-code")));
+			}
+		}
+	}
+	if(r.length == 0) {
+		r.push(rte_reglas_Reglas.format_player_fleet("U01"));
+	}
+	e.defender_fleet = r;
+};
+rte_Invasiones.recibir = function(d) {
+	var listos = [];
+	if(d == null) {
+		return listos;
+	}
+	rte_Invasiones.recibirSufridas(d.sufro);
+	var nuevas = new haxe_ds_StringMap();
+	var _g = 0;
+	var _g1 = d.hago;
+	while(_g < _g1.length) {
+		var h = _g1[_g];
+		++_g;
+		if(h.estado != "cerrada" || !Object.prototype.hasOwnProperty.call(nuevas.h,h.uidD)) {
+			nuevas.h[h.uidD] = h;
+		}
+		if(h.avisar != true) {
+			continue;
+		}
+		listos.push(h.id);
+		if(!rte_reglas_Visitas.recibir(h.id)) {
+			continue;
+		}
+		var n = rte_Invasiones.nombre(h.uidD);
+		if(h.motivo == "repelida") {
+			rte_Invasiones.dicho(n + " expulsó a tus tropas de su isla.",n + " repelled your troops from their island.");
+		} else if(h.motivo == "vencida") {
+			rte_Invasiones.dicho("Tus tropas dejaron la isla de " + n + ": pasaron los 3 días.","Your troops left " + n + "'s island: the 3 days are over.");
+		} else if(h.motivo == "abandono") {
+			rte_Invasiones.dicho("Tu invasión a " + n + " se perdió: pasó el tiempo para volver.","Your invasion of " + n + " was lost: the time to return ran out.");
+		}
+	}
+	var h = rte_Invasiones.hago.h;
+	var uid_h = h;
+	var uid_keys = Object.keys(h);
+	var uid_length = uid_keys.length;
+	var uid_current = 0;
+	while(uid_current < uid_length) {
+		var uid = uid_keys[uid_current++];
+		if(!Object.prototype.hasOwnProperty.call(nuevas.h,uid)) {
+			rte_Invasiones.vecino(uid,null);
+		}
+	}
+	rte_Invasiones.hago = nuevas;
+	var h = nuevas.h;
+	var uid_h = h;
+	var uid_keys = Object.keys(h);
+	var uid_length = uid_keys.length;
+	var uid_current = 0;
+	while(uid_current < uid_length) {
+		var uid = uid_keys[uid_current++];
+		var h = nuevas.h[uid];
+		rte_Invasiones.vecino(uid,h);
+		if(h.estado == "combate" && rte_Invasiones.activa == null) {
+			rte_Invasiones.retomar(h,uid);
+		}
+	}
+	if(rte_Invasiones.activa == null) {
+		rte_Invasiones.limpiar();
+	}
+	var ocupados = d.ocupados;
+	var this1 = core_ZGlobal.player.get_neighbors();
+	var uid = this1 == null ? rte_Recorrer.vacio() : this1.keys();
+	while(uid.hasNext()) {
+		var uid1 = uid.next();
+		var v = core_ZGlobal.player.get_neighbors().get(uid1);
+		var n;
+		var n1;
+		if(ocupados != null) {
+			var this1 = uid1;
+			var field = this1 == null ? null : rte_RteXml.texto(this1);
+			n1 = !Object.prototype.hasOwnProperty.call(ocupados,field);
+		} else {
+			n1 = true;
+		}
+		if(n1) {
+			n = 0;
+		} else {
+			var this2 = uid1;
+			n = Reflect.field(ocupados,this2 == null ? null : rte_RteXml.texto(this2));
+		}
+		if(v == null || !rte_Amigos.esReal(uid1) || v.pvpNumOccupiers == n) {
+			continue;
+		}
+		v.pvpNumOccupiers = v.pvpNumOccupiersNotDefended = n;
+		core_managers_PVPManager.get_instance().dispatchEvent(new zlabs_events_WorldEvent("updateNeighborPvpIcon",uid1));
+	}
+	return listos;
+};
+rte_Invasiones.vecino = function(uid,h) {
+	var v = core_ZGlobal.player.get_neighbors().get(uid);
+	if(v == null) {
+		return;
+	}
+	var i = null;
+	if(h != null) {
+		if(h.estado != "cerrada") {
+			i = rte_Invasiones.entrada(h);
+		} else if(h.motivo == "repelida") {
+			i = { status : 3, ts : h.cerrada};
+		}
+	}
+	var antes = v.pvpInfo;
+	if(i == null && antes == null) {
+		return;
+	}
+	if(i != null && antes != null && i.status == antes.status && i.ts == antes.ts && i.pillTS == antes.pillTS) {
+		return;
+	}
+	if(rte_Invasiones.activa != null && rte_Invasiones.activa.uid == uid && !rte_Invasiones.activa.enPausa) {
+		return;
+	}
+	v.pvpInfo = i;
+	core_managers_PVPManager.get_instance().dispatchEvent(new zlabs_events_WorldEvent("updateNeighborPvpIcon",uid));
+};
+rte_Invasiones.recibirSufridas = function(lista) {
+	var g = rte_Invasiones.invasores();
+	var casa = core_ZGlobal.isHome();
+	var pvp = core_managers_PVPManager.get_instance();
+	var quedan = new haxe_ds_StringMap();
+	var _g = 0;
+	while(_g < lista.length) {
+		var d = lista[_g];
+		++_g;
+		quedan.h[d.uidA] = d;
+	}
+	var _g = 0;
+	var _g1 = Reflect.fields(g);
+	while(_g < _g1.length) {
+		var k = _g1[_g];
+		++_g;
+		var e = Reflect.field(g,k);
+		var uid = HxOverrides.substr(k,1,null);
+		if(e == null || e.eid == null || Object.prototype.hasOwnProperty.call(quedan.h,uid) && quedan.h[uid].id == e.eid) {
+			continue;
+		}
+		Reflect.deleteField(g,k);
+		if(casa && pvp.m_invaders.get(uid) != null) {
+			var c = Reflect.copy(e);
+			c.status = 0;
+			pvp.updateInvasion(uid,c);
+		}
+	}
+	var h = quedan.h;
+	var uid_h = h;
+	var uid_keys = Object.keys(h);
+	var uid_length = uid_keys.length;
+	var uid_current = 0;
+	while(uid_current < uid_length) {
+		var uid = uid_keys[uid_current++];
+		var d = quedan.h[uid];
+		var e = Reflect.field(g,"u" + uid);
+		if(e != null) {
+			var primera = casa && !Object.prototype.hasOwnProperty.call(rte_Invasiones.sufro.h,uid);
+			if(e.dID == d.uidDefiende) {
+				if(primera) {
+					rte_Invasiones.rehacer(uid,e);
+				}
+				continue;
+			}
+			if(d.uidDefiende == null) {
+				Reflect.deleteField(e,"dID");
+			} else {
+				e.dID = d.uidDefiende;
+			}
+			if(!casa || pvp.m_invaders.get(uid) == null) {
+				continue;
+			}
+			if(d.uidDefiende == null) {
+				pvp.rejectDefended(uid,Reflect.copy(e));
+			} else {
+				pvp.setDefended(uid,Reflect.copy(e));
+			}
+			continue;
+		}
+		e = rte_Invasiones.entrada(d);
+		g["u" + uid] = e;
+		rte_Invasiones.reto(uid);
+		if(casa) {
+			pvp.updateInvasion(uid,Reflect.copy(e));
+			dispatchers_MessageDispatcher.get_instance().dispatchEvent(new zlabs_events_WorldEvent("messagepvpinvaded",{ world : core_ZGlobal.player.get_uid(), invasionID : uid}));
+		} else {
+			rte_Invasiones.dicho(Std.string(d.nombre) + " invadió tu isla.",Std.string(d.nombre) + " invaded your island.");
+		}
+	}
+	rte_Invasiones.sufro = quedan;
+	rte_reglas_Partida.guardar();
+};
+rte_Invasiones.rehacer = function(uid,e) {
+	var pvp = core_managers_PVPManager.get_instance();
+	if(pvp.m_invaders.get(uid) == null) {
+		return;
+	}
+	if(e.dID != null) {
+		pvp.setDefended(uid,Reflect.copy(e));
+		return;
+	}
+	pvp.dispatchEvent(new zlabs_events_WorldEvent("removeMarker",{ invaderID : uid, fadeType : 1}));
+	pvp.createOccupationMarker(uid,pvp.m_invaders.get(uid));
+};
+rte_Invasiones.reto = function(uid) {
+	var r = { };
+	r["inv" + uid] = rte_reglas_Reglas.invader_entry(uid);
+	core_managers_ChallengeModeManager.get_instance().updateChallenges(r);
+};
+rte_Invasiones.refuerzo = function(uid,invasion) {
+	var g = rte_Invasiones.invasores();
+	var _g = 0;
+	var _g1 = Reflect.fields(g);
+	while(_g < _g1.length) {
+		var k = _g1[_g];
+		++_g;
+		var e = Reflect.field(g,k);
+		if(e == null || e.eid != invasion) {
+			continue;
+		}
+		rte_Invasiones.anotar(e,uid);
+		if(core_ZGlobal.isHome()) {
+			var tmp = HxOverrides.substr(k,1,null);
+			core_managers_PVPManager.get_instance().addRepelCrew({ attacker : tmp, staffer : uid});
+		} else {
+			rte_Invasiones.dicho(rte_Invasiones.nombre(uid) + " te ayudará a expulsar una invasión.",rte_Invasiones.nombre(uid) + " will help you repel an invasion.");
+		}
+	}
+};
+rte_Invasiones.anotar = function(e,uid) {
+	var h;
+	if(((e.hIDs) instanceof Array)) {
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = e.hIDs;
+		while(_g1 < _g2.length) {
+			var x = _g2[_g1];
+			++_g1;
+			if(x != null) {
+				_g.push(x);
+			}
+		}
+		h = _g;
+	} else {
+		h = [];
+	}
+	h.push(uid);
+	e.hIDs = h;
+};
+rte_Invasiones.antesDe = function(peticiones,sigue) {
+	var _g = 0;
+	while(_g < peticiones.length) {
+		var q = peticiones[_g];
+		++_g;
+		var p = Reflect.field(q,"params");
+		switch(Std.string(Reflect.field(q,"functionName"))) {
+		case "PVPService.occupationPlace":
+			if(rte_Amigos.esReal(p[0])) {
+				var uid = [Std.string(p[0])];
+				rte_Invasiones.rechazo = null;
+				rte_Invasiones.pedir("invadir",{ uid : uid[0], x : p[1], y : p[2]},(function(uid) {
+					return function(r) {
+						if(r.ok) {
+							rte_Invasiones.empezar(r.datos,uid[0]);
+						} else {
+							rte_Invasiones.rechazo = r.mensaje;
+						}
+						sigue();
+					};
+				})(uid));
+				return true;
+			}
+			break;
+		case "PVPService.pillage":
+			if(rte_Amigos.esReal(p[0])) {
+				var h = rte_Invasiones.hago.h[Std.string(p[0])];
+				if(h == null) {
+					return false;
+				}
+				rte_Invasiones.pedir("saquear",{ id : h.id},(function() {
+					return function(r) {
+						if(!r.ok) {
+							rte_Pantalla.aviso(r.mensaje);
+						}
+						sigue();
+					};
+				})());
+				return true;
+			}
+			break;
+		default:
+		}
+	}
+	return false;
+};
+rte_Invasiones.respuesta = function(datos) {
+	return { errorType : 0, userId : 1, metadata : { newPVE : 0}, data : datos};
+};
+rte_Invasiones.antes = function(que,d) {
+	switch(que) {
+	case "PVPService.acceptFriendRepel":
+		rte_Invasiones.responder(Std.string(d[0]),"aceptar");
+		break;
+	case "PVPService.buyCrewRepelPosition":
+		var e = Reflect.field(rte_Invasiones.invasores(),d[0] == "pve" ? d[0] : "u" + Std.string(d[0]));
+		if(e == null) {
+			return null;
+		}
+		rte_Invasiones.anotar(e,"-1");
+		var j = rte_reglas_Reglas.session.user_object.userInfo.player;
+		if(d[1] > 0) {
+			j.cash = Math.max(0,j.cash - d[1]);
+		}
+		break;
+	case "PVPService.cancelUnstartedChallenge":
+		rte_Invasiones.terminar("cancelada");
+		break;
+	case "PVPService.completeSocialRepel":
+		rte_Invasiones.responder(Std.string(d[0]),"expulsar");
+		Reflect.deleteField(rte_Invasiones.invasores(),"u" + Std.string(d[0]));
+		break;
+	case "PVPService.createRandomFleetChallenge":case "PVPService.occupationPlace":
+		if(rte_Invasiones.rechazo != null) {
+			return rte_Invasiones.respuesta(108);
+		}
+		if(que == "PVPService.occupationPlace" && rte_Invasiones.activa != null && Std.string(d[0]) == rte_Invasiones.activa.uid && rte_reglas_Visitas.invasionesIsla() != null) {
+			var e = { ts : rte_Invasiones.activa.desde, pillTS : rte_Invasiones.activa.desde, status : 1, pos : Std.string(d[1]) + "," + Std.string(d[2]), size : 5, chID : Std.string(rte_reglas_Reglas.get_zid()), eid : rte_Invasiones.activa.id};
+			rte_reglas_Visitas.invasionesIsla()["u" + Std.string(rte_reglas_Reglas.get_zid())] = e;
+			rte_Invasiones.defensa(e,rte_Invasiones.activa.uid);
+			return rte_Invasiones.respuesta([]);
+		}
+		break;
+	case "PVPService.rejectFriendRepel":
+		rte_Invasiones.responder(Std.string(d[0]),"rechazar");
+		break;
+	case "WorldService.exitBattle":
+		var c = rte_reglas_Reglas.current_battle_context();
+		if(c != null && c.kind == "invasion") {
+			rte_reglas_Reglas.finish_battle(c);
+		}
+		break;
+	case "WorldService.loadWorld":
+		rte_Invasiones.rechazo = null;
+		if(rte_Invasiones.activa != null && !rte_Invasiones.activa.enPausa && Std.string(d[0]) != rte_Invasiones.activa.uid) {
+			rte_Invasiones.terminar("cancelada");
+		}
+		break;
+	default:
+	}
+	return null;
+};
+rte_Invasiones.responder = function(uid,accion) {
+	var e = Reflect.field(rte_Invasiones.invasores(),"u" + uid);
+	if(e != null && e.eid != null) {
+		rte_Invasiones.asegurar("repeler",{ id : e.eid, accion : accion});
+	}
+};
+rte_Invasiones.tras = function(que,d,r) {
+	switch(que) {
+	case "PVPService.createRandomFleetChallenge":
+		if(rte_Amigos.esReal(d[0]) && Reflect.isObject(r.data)) {
+			r.data.maxUnits = rte_Invasiones.cuantas(Std.string(d[0]));
+		}
+		break;
+	case "PVPService.loadChallenge":
+		var f = d[0].challengeeFleet;
+		var n = Std.string(f.name);
+		var e = Reflect.field(rte_reglas_Reglas.session.fleets,"FleetName");
+		if(e == null || !(rte_Amigos.esReal(e.uid) || Object.prototype.hasOwnProperty.call(rte_Invasiones.sufro.h,Std.string(e.uid)))) {
+			return;
+		}
+		rte_reglas_Reglas.remember_fleet_info(n,f);
+		rte_reglas_Reglas.record_fleet_sources(n,f.units);
+		if(rte_Invasiones.activa == null || e.uid != rte_Invasiones.activa.uid) {
+			return;
+		}
+		var c = rte_reglas_P.contexto();
+		c.kind = "invasion";
+		c.player_fleet = n;
+		c.enemy_fleet = "FleetName";
+		rte_reglas_Reglas.session.battle = [null,null,null,c];
+		rte_Invasiones.activa.peleando = true;
+		r.data = rte_Invasiones.desafio(rte_Invasiones.activa.uid,n);
+		break;
+	case "WorldService.loadWorld":
+		if(r.data == null) {
+			return;
+		}
+		var uid = Std.string(d[0]);
+		if(rte_Amigos.esReal(uid)) {
+			var tmp = rte_reglas_Visitas.invasionesIsla();
+			r.data.pvpInvaders = rte_reglas_P.honda(tmp);
+		} else if(uid == "1") {
+			var tmp = rte_Invasiones.invasores();
+			r.data.pvpInvaders = rte_reglas_P.honda(tmp);
+		}
+		break;
+	default:
+	}
+};
+rte_Invasiones.desafio = function(uid,flota) {
+	return { state : 1, status : 0, pFID : flota, eFID : "FleetName", eID : uid, isAI : true, isPVE : false, isAssist : false};
+};
+rte_Invasiones.cuantas = function(uid) {
+	var v = core_ZGlobal.player.get_neighbors().get(uid);
+	var dif = core_ZGlobal.player.get_level() - (v == null ? 0 : v.level);
+	var r = 5;
+	var l = rte_reglas_Reglas.game_settings.settings.pvpInvasionFleetSizes.info;
+	var _g = 0;
+	while(_g < l.length) {
+		var x = l[_g];
+		++_g;
+		if(dif >= Std.parseInt(Reflect.field(x,"-levelDiffMin"))) {
+			r = Math.min(r,Std.parseInt(Reflect.field(x,"-fleetSize"))) | 0;
+		}
+	}
+	return r;
+};
+rte_Invasiones.motivo = function() {
+	return rte_Invasiones.rechazo;
+};
+rte_Invasiones.empezar = function(d,uid) {
+	rte_Invasiones.activa = { id : d.id, uid : uid, limite : rte_Invasiones.ahora() + d.quedan * 1000, desde : d.desde, pausada : d.pausada == true, enPausa : false, corte : false};
+	rte_Invasiones.latir(15000);
+};
+rte_Invasiones.retomar = function(h,uid) {
+	if(h.quedan < 3) {
+		return;
+	}
+	rte_Invasiones.empezar(h,uid);
+	rte_Invasiones.activa.enPausa = true;
+	var n = rte_Invasiones.nombre(uid);
+	rte_Invasiones.dicho("Tu invasión a " + n + " quedó en pausa. Toca a " + n + " y luego el botón con el tiempo para seguir.","Your invasion of " + n + " is paused. Tap " + n + " and then the button with the time to continue.");
+};
+rte_Invasiones.latir = function(ms) {
+	if(rte_Invasiones.reloj != null) {
+		rte_Invasiones.reloj.stop();
+	}
+	rte_Invasiones.reloj = haxe_Timer.delay(rte_Invasiones.latido,ms);
+};
+rte_Invasiones.latido = function() {
+	rte_Invasiones.reloj = null;
+	var a = rte_Invasiones.activa;
+	if(a == null) {
+		return;
+	}
+	if(a.enPausa) {
+		if(rte_Invasiones.ahora() >= a.limite) {
+			rte_Invasiones.perdida();
+		} else {
+			rte_Invasiones.latir(1000);
+		}
+		return;
+	}
+	rte_Invasiones.pedir("pulso",{ id : a.id, pausa : false},function(r) {
+		if(rte_Invasiones.activa != a || a.enPausa) {
+			return;
+		}
+		if(r.ok && r.datos.estado == "combate") {
+			var tmp = rte_Invasiones.ahora();
+			a.limite = tmp + r.datos.quedan * 1000;
+			a.pausada = r.datos.pausada == true;
+			if(a.corte) {
+				a.corte = false;
+				rte_Invasiones.corte(0);
+				rte_Invasiones.dicho("Conexión recuperada.","Connection restored.");
+			}
+			rte_Invasiones.latir(15000);
+			return;
+		}
+		if(r.ok || rte_Invasiones.ahora() >= a.limite) {
+			rte_Invasiones.perdida();
+			return;
+		}
+		if(r.red && !a.corte) {
+			a.corte = true;
+			rte_Invasiones.corte(Math.ceil((a.limite - rte_Invasiones.ahora()) / 1000));
+		}
+		rte_Invasiones.latir(3000);
+	});
+};
+rte_Invasiones.corte = function(segundos) {
+	var p = rte_Invasiones.pagina();
+	if(p != null) {
+		p.corte(segundos);
+	}
+};
+rte_Invasiones.perdida = function() {
+	var a = rte_Invasiones.activa;
+	rte_Invasiones.activa = null;
+	rte_Invasiones.corte(0);
+	if(a == null) {
+		return;
+	}
+	var v = core_ZGlobal.player.get_neighbors().get(a.uid);
+	if(v != null) {
+		v.pvpInfo = null;
+		core_managers_PVPManager.get_instance().dispatchEvent(new zlabs_events_WorldEvent("updateNeighborPvpIcon",a.uid));
+	}
+	if(a.enPausa) {
+		rte_Invasiones.limpiar();
+		return;
+	}
+	rte_Invasiones.dicho("Se acabó el tiempo para volver. La invasión se perdió.","The time to return ran out. The invasion was lost.");
+	if(core_managers_ChallengeModeManager.get_instance().isInChallengeBattle()) {
+		core_gamemode_battle_BattleDispatcher.get_instance().dispatchEvent(new openfl_events_Event(a.peleando == true ? "battleretreat" : "prebattlecancel"));
+	} else if(core_ZGlobal.isVisiting()) {
+		rte_Invasiones.casa();
+	}
+};
+rte_Invasiones.casa = function() {
+	ZGame.get_instance().performVisitNeighbor(core_ZGlobal.player.get_uid(),false,transactions_TWorldLoad.DBG_RETURN,false);
+};
+rte_Invasiones.terminar = function(resultado,flota) {
+	var a = rte_Invasiones.activa;
+	if(a == null) {
+		return;
+	}
+	rte_Invasiones.activa = null;
+	rte_Invasiones.corte(0);
+	rte_Invasiones.asegurar("fin",{ id : a.id, resultado : resultado, flota : flota},function(r) {
+		if(resultado != "victoria" || r.ok && r.datos.estado == "ocupada") {
+			return;
+		}
+		rte_Invasiones.dicho("El servidor ya había cerrado esta invasión. No quedó ocupada.","The server had already closed this invasion. It was not occupied.");
+	});
+};
+rte_Invasiones.resultado = function(e) {
+	if(e.battle == null || !e.battle.get_isChallenge()) {
+		return;
+	}
+	var enemigo = Std.string(e.enemyUID);
+	var gano = e.result == 1;
+	if(e.neighborAssist) {
+		var i = rte_reglas_Visitas.invasionesIsla();
+		var x = i == null ? null : Reflect.field(i,"u" + enemigo);
+		if(gano && x != null && x.eid != null) {
+			rte_Invasiones.asegurar("repeler",{ id : x.eid, accion : "defender"},function(r) {
+				if(!r.ok) {
+					rte_Pantalla.aviso(r.mensaje);
+				}
+			});
+		}
+	} else if(rte_Invasiones.activa != null && enemigo == rte_Invasiones.activa.uid) {
+		if(gano) {
+			var f = e.remainingUnits;
+			var _g = [];
+			var _g1 = 0;
+			while(_g1 < f.length) {
+				var u = f[_g1];
+				++_g1;
+				if(u != null) {
+					_g.push(Std.string(u.get_code()));
+				}
+			}
+			rte_Invasiones.terminar("victoria",_g);
+		} else {
+			rte_Invasiones.terminar(e.result == 3 ? "retirada" : e.result == 2 ? "derrota" : "cancelada");
+		}
+	} else if(gano && Object.prototype.hasOwnProperty.call(rte_Invasiones.sufro.h,enemigo)) {
+		rte_Invasiones.asegurar("repeler",{ id : rte_Invasiones.sufro.h[enemigo].id, accion : "expulsar"});
+		var _this = rte_Invasiones.sufro;
+		if(Object.prototype.hasOwnProperty.call(_this.h,enemigo)) {
+			delete(_this.h[enemigo]);
+		}
+	}
+};
+rte_Invasiones.pausar = function() {
+	var a = rte_Invasiones.activa;
+	if(a == null || !core_managers_ChallengeModeManager.get_instance().isInChallengeBattle() || core_managers_ChallengeModeManager.get_instance().isNeighborAssist()) {
+		return false;
+	}
+	if(rte_Invasiones.permitida) {
+		return rte_Invasiones.permitida = false;
+	}
+	if(a.corte) {
+		return true;
+	}
+	if(a.pausada) {
+		rte_Invasiones.dicho("Ya usaste la pausa de esta invasión.","You already used this invasion's pause.");
+		return true;
+	}
+	rte_Invasiones.pedir("pulso",{ id : a.id, pausa : true},function(r) {
+		if(rte_Invasiones.activa != a) {
+			return;
+		}
+		if(!r.ok || r.datos.estado != "combate") {
+			rte_Pantalla.aviso(r.ok ? rte_Refuerzos.texto("La invasión ya terminó.","The invasion is already over.") : r.mensaje);
+			return;
+		}
+		a.pausada = a.enPausa = true;
+		var tmp = rte_Invasiones.ahora();
+		a.limite = tmp + r.datos.quedan * 1000;
+		rte_reglas_Reglas.pause_current_battle();
+		rte_reglas_Partida.guardar();
+		rte_Invasiones.permitida = true;
+		core_gamemode_battle_BattleDispatcher.get_instance().dispatchEvent(new zlabs_events_WorldEvent("battlepause",{ inPreBattle : false}));
+		rte_Invasiones.permitida = false;
+		rte_Invasiones.latir(1000);
+		rte_Invasiones.dicho("Invasión en pausa. Tienes 90 segundos para volver: toca a " + rte_Invasiones.nombre(a.uid) + " y el botón con el tiempo.","Invasion paused. You have 90 seconds to return: tap " + rte_Invasiones.nombre(a.uid) + " and the button with the time.");
+	});
+	return true;
+};
+rte_Invasiones.cuenta = function(b,uid) {
+	var t = null;
+	var pinta = function() {
+		var m = b.m_overlay;
+		if(m == null || m.stage == null && t != null) {
+			if(t != null) {
+				t.stop();
+			}
+			return;
+		}
+		if(rte_Invasiones.activa == null || rte_Invasiones.activa.uid != Std.string(uid)) {
+			return;
+		}
+		var s = Math.max(0,Math.ceil((rte_Invasiones.activa.limite - rte_Invasiones.ahora()) / 1000)) | 0;
+		Reflect.setProperty(b,"text",StringTools.lpad(Std.string(s / 60 | 0),"0",2) + ":" + StringTools.lpad(Std.string(s % 60),"0",2));
+	};
+	pinta();
+	t = new haxe_Timer(500);
+	t.run = pinta;
+};
+rte_Invasiones.registro = function() {
+	var p = rte_reglas_Reglas.session.paused_battles;
+	if(p != null) {
+		var _g = 0;
+		var _g1 = Reflect.fields(p);
+		while(_g < _g1.length) {
+			var k = _g1[_g];
+			++_g;
+			var r = Reflect.field(p,k);
+			if(r != null && r.battle != null && r.battle[3] != null && r.battle[3].kind == "invasion") {
+				return r;
+			}
+		}
+	}
+	return null;
+};
+rte_Invasiones.flotaPropia = function(r) {
+	var c = r.battle[3];
+	var s = r.info == null || r.info.status == null ? rte_reglas_P.o(rte_reglas_P.o(rte_reglas_Reglas.FLEET_STATUS_DEPLOYED,rte_reglas_Reglas.FLEET_STATUS_IN_COMBAT),rte_reglas_Reglas.FLEET_STATUS_IS_ATTACKING) : r.info.status;
+	var f = rte_reglas_Reglas.client_player_fleet(c.player_fleet,r.player_units,r.battle[0],r.battle[2],s,"FleetName",null,[],r.info == null ? null : r.info.type);
+	f.inventory = null;
+	return f;
+};
+rte_Invasiones.continuar = function(uid,normal) {
+	var a = rte_Invasiones.activa;
+	if(a == null || a.uid != uid) {
+		return normal;
+	}
+	if(a.enPausa) {
+		a.enPausa = false;
+		rte_Invasiones.latir(1);
+	}
+	var r = rte_Invasiones.registro();
+	if(r == null) {
+		return normal;
+	}
+	a.peleando = true;
+	var c = r.battle[3];
+	var flotas = core_ZGlobal.player.get_fleets();
+	var reto = { };
+	if(flotas.getFleetByName(c.player_fleet) == null) {
+		var f = rte_Invasiones.flotaPropia(r);
+		var this1 = ASAny.getPropertyOrBoundMethod(f,"type");
+		flotas.addFleetFromData(f,this1 == null ? null : rte_RteXml.texto(this1),"1");
+	}
+	var e = rte_reglas_P.honda(r.enemy_fleet);
+	var _g = [];
+	var _g1 = 0;
+	var _g2 = e.units;
+	while(_g1 < _g2.length) {
+		var u = _g2[_g1];
+		++_g1;
+		_g.push(Std.string(u).split(",")[0]);
+	}
+	var codigos = _g;
+	e.units = rte_reglas_Reglas.client_unit_strings(codigos,r.battle[1],"enemy",r.battle[2],rte_reglas_Reglas.alive_unit_indexes(codigos,r.battle[1]));
+	flotas.addServerGeneratedFleetFromData(e,e.type,uid);
+	reto["FleetName"] = rte_Invasiones.desafio(uid,c.player_fleet);
+	core_managers_ChallengeModeManager.get_instance().updateChallenges(reto);
+	return "FleetName";
+};
+rte_Invasiones.limpiar = function() {
+	var r = rte_Invasiones.registro();
+	if(r == null) {
+		return;
+	}
+	var c = r.battle[3];
+	var flotas = core_ZGlobal.player.get_fleets();
+	if(flotas.getFleetByName(c.player_fleet) == null) {
+		var f = rte_Invasiones.flotaPropia(r);
+		var this1 = ASAny.getPropertyOrBoundMethod(f,"type");
+		flotas.addFleetFromData(f,this1 == null ? null : rte_RteXml.texto(this1),"1");
+	}
+	flotas.destroyFleet(c.player_fleet,3);
+	flotas.destroyFleet("FleetName",0);
+	core_managers_ChallengeModeManager.get_instance().deleteReceivedChallenge("FleetName");
+	rte_reglas_Reglas.finish_battle(c);
+	rte_reglas_Partida.guardar();
+};
+rte_Invasiones.ocupado = function() {
+	if(rte_Invasiones.activa == null || !rte_Invasiones.activa.enPausa) {
+		return false;
+	}
+	rte_Invasiones.dicho("Primero termina tu invasión en pausa.","Finish your paused invasion first.");
+	return true;
+};
+rte_Invasiones.invadir = function(uid) {
+	if(rte_Invasiones.activa != null && rte_Invasiones.activa.uid != Std.string(uid)) {
+		return rte_Invasiones.ocupado();
+	}
+	return false;
+};
+rte_Invasiones.premio = function(x,veces) {
+	if(x == null || !(core_ZGlobal.isHome() || rte_Amigos.esReal(core_ZGlobal.hostPlayer.get_uid()))) {
+		return;
+	}
+	var l = [];
+	var _g = 0;
+	var _g1 = ["coins","xp","cash","oil","wood","nrare0","nrare1","nrare2","nrare3","nrare4","socialXpGood","socialXpBad"];
+	while(_g < _g1.length) {
+		var c = _g1[_g];
+		++_g;
+		var a = x.get(c);
+		var n = parseFloat(Std.string(a == null ? "" : a));
+		if(!isNaN(n) && n != 0) {
+			l.push({ _type : c, _count : Std.string(n * veces | 0)});
+		}
+	}
+	if(l.length == 0) {
+		return;
+	}
+	rte_reglas_Reglas.do_rewards("Invasion",l,{ newPVE : 0});
+	rte_reglas_Partida.guardar();
+};
+rte_Invasiones.ayuda = function(uid) {
+	if(!Object.prototype.hasOwnProperty.call(rte_Invasiones.sufro.h,Std.string(uid))) {
+		return false;
+	}
+	zlabs_managers_PopupManager.get_instance().push(new displays_screens_requests_RequestInvasionHelpDialog(Std.string(uid)),0,false);
+	return true;
+};
+rte_Invasiones.reforzar = function(uids,atacante) {
+	var d = rte_Invasiones.sufro.h[atacante];
+	if(d == null) {
+		return false;
+	}
+	var id = d.id;
+	var _g = [];
+	var _g1 = 0;
+	while(_g1 < uids.length) {
+		var u = uids[_g1];
+		++_g1;
+		if(rte_Amigos.esReal(u) && Std.string(u) != atacante) {
+			_g.push(Std.string(u));
+		}
+	}
+	var reales = _g;
+	if(reales.length > 0) {
+		rte_Amigos.pedir(reales,"refuerzo",0,id);
+	}
+	var result = new Array(uids.length);
+	var _g = 0;
+	var _g1 = uids.length;
+	while(_g < _g1) {
+		var i = _g++;
+		result[i] = Std.string(uids[i]);
+	}
+	if(result.indexOf("-1") < 0) {
+		if(reales.length == 0) {
+			rte_Invasiones.dicho("Quien te invadió no puede ayudarte. Elige a otro amigo.","The invader cannot help you. Choose another friend.");
+		}
+		return true;
+	}
+	var e = Reflect.field(rte_Invasiones.invasores(),"u" + atacante);
+	if(e == null) {
+		return true;
+	}
+	if(e.steele == true) {
+		rte_Invasiones.dicho("Steele ya se unió contra esta invasión.","Steele already joined against this invasion.");
+	} else {
+		e.steele = true;
+		haxe_Timer.delay(function() {
+			rte_Invasiones.refuerzo("-1",id);
+		},600);
+	}
+	return true;
+};
 var rte_Nitido = function() { };
 $hxClasses["rte.Nitido"] = rte_Nitido;
 rte_Nitido.__name__ = "rte.Nitido";
@@ -332276,6 +333654,199 @@ rte_Recorrer.valores = function(x) {
 		_g.push(Reflect.getProperty(x,k));
 	}
 	return new haxe_iterators_ArrayIterator(_g);
+};
+var rte_Refuerzos = function() { };
+$hxClasses["rte.Refuerzos"] = rte_Refuerzos;
+rte_Refuerzos.__name__ = "rte.Refuerzos";
+rte_Refuerzos.dicho = function(es,en) {
+	rte_Pantalla.aviso(rte_Refuerzos.texto(es,en));
+};
+rte_Refuerzos.texto = function(es,en) {
+	if(window.EANDA_IDIOMA) {
+		return es;
+	} else {
+		return en;
+	}
+};
+rte_Refuerzos.porcentaje = function() {
+	var n = parseFloat(Std.string(rte_RteXml.attr(rte_RteXml.child(core_ZGlobal.gameSettings.getXML(),"rewardSpeedupResearch"),"percent")));
+	if(isNaN(n)) {
+		return 33.33;
+	} else {
+		return n;
+	}
+};
+rte_Refuerzos.prisa = function(objeto,nombre) {
+	zlabs_managers_PopupManager.get_instance().push(new rte_PedirPrisa(objeto | 0,Std.string(nombre)),0,false);
+	return true;
+};
+rte_Refuerzos.libro = function() {
+	var u = rte_reglas_Reglas.session.user_object;
+	if(u.eanda_prisas == null) {
+		u.eanda_prisas = { };
+	}
+	return u.eanda_prisas;
+};
+rte_Refuerzos.enviar = function(uids,objeto) {
+	var reales = [];
+	var steele = false;
+	var _g = 0;
+	while(_g < uids.length) {
+		var u = uids[_g];
+		++_g;
+		if(rte_Amigos.esReal(u)) {
+			reales.push(Std.string(u));
+		} else {
+			steele = true;
+		}
+	}
+	if(reales.length > 0) {
+		var o = rte_reglas_Visitas.objeto(objeto);
+		if(o != null) {
+			rte_Amigos.pedir(reales,"prisa",objeto,o.itemName);
+		}
+	}
+	if(!steele) {
+		return;
+	}
+	var l = rte_Refuerzos.libro();
+	var k = objeto == null ? "null" : "" + objeto;
+	var ahora = rte_reglas_P.ahora();
+	var _g = 0;
+	var _g1 = Reflect.fields(l);
+	while(_g < _g1.length) {
+		var x = _g1[_g];
+		++_g;
+		if(Reflect.field(l,x) + 86400 <= ahora) {
+			Reflect.deleteField(l,x);
+		}
+	}
+	if(Object.prototype.hasOwnProperty.call(l,k)) {
+		rte_Refuerzos.dicho("Steele ya ayudó hoy en este edificio.","Steele already helped with this building today.");
+		return;
+	}
+	l[k] = ahora;
+	haxe_Timer.delay(function() {
+		rte_Refuerzos.llego("-1",objeto);
+	},600);
+};
+rte_Refuerzos.llego = function(uid,objeto) {
+	dispatchers_MessageDispatcher.get_instance().dispatchEvent(new zlabs_events_WorldEvent("speedup",{ target : objeto, percent : rte_Refuerzos.porcentaje(), visitor : uid}));
+};
+rte_Refuerzos.adelantar = function(objeto,segundos) {
+	var o = rte_reglas_Visitas.objeto(objeto | 0);
+	if(o == null || o.lastUpdated == null) {
+		return;
+	}
+	o.lastUpdated = o.lastUpdated - segundos * 1000;
+	rte_reglas_Partida.guardar();
+};
+rte_Refuerzos.botones = function(m,r) {
+	var v = m;
+	var base = ASAny.leer(v,"build_bt");
+	if(base == null) {
+		return;
+	}
+	if(ASAny.leer(v,"key_mc") != null) {
+		ASAny.___set(ASAny.leer(v,"key_mc"),"visible",false);
+	}
+	var _g = 0;
+	var _g1 = ["repel_bt","share_bt"];
+	while(_g < _g1.length) {
+		var n = _g1[_g];
+		++_g;
+		if(ASAny.leer(v,n) != null) {
+			continue;
+		}
+		var b = Type.createInstance(r.getAssetClass("PU_Crew_fla.hireFriends_bt_12"),[]);
+		b.set_name(n);
+		b.set_x(base.get_x());
+		b.set_y(base.get_y());
+		b.set_visible(false);
+		m.addChild(b);
+		ASAny.escribir(v,n,b);
+	}
+};
+var rte_PedirPrisa = function(objeto,nombre) {
+	this.objeto = objeto;
+	displays_screens_requests_RequestDialog.call(this,this.getAllFriends("empire_request2_mfs_crew"),utils_ZGameUtils.ZlocT("Dialogs","UpgradeSpeedupButtonText"),utils_ZGameUtils.ZlocT("Dialogs","SpeedupScreen_SpeedupContractDescription"),"CrewRequestToaster",core_ZGlobal.gameSettings.getImageByName(nombre,"icon"),"crew");
+};
+$hxClasses["rte.PedirPrisa"] = rte_PedirPrisa;
+rte_PedirPrisa.__name__ = "rte.PedirPrisa";
+rte_PedirPrisa.__super__ = displays_screens_requests_RequestDialog;
+rte_PedirPrisa.prototype = $extend(displays_screens_requests_RequestDialog.prototype,{
+	objeto: null
+	,sendRequest: function(elegidos) {
+		rte_Refuerzos.enviar(elegidos,this.objeto);
+	}
+	,__class__: rte_PedirPrisa
+});
+var rte_SombraFija = function() { };
+$hxClasses["rte.SombraFija"] = rte_SombraFija;
+rte_SombraFija.__name__ = "rte.SombraFija";
+rte_SombraFija.poner = function(m) {
+	var g = ASAny.leer(m,"battleButtons_mc");
+	var v = g;
+	var f = g.get_filters();
+	if(f == null || f.length == 0) {
+		return;
+	}
+	var _g = [];
+	var n = "battle01_bt";
+	_g.push(ASAny.leer(ASAny.leer(v,n),"battleBtBkgd_mc"));
+	var n = "battle02_bt";
+	_g.push(ASAny.leer(ASAny.leer(v,n),"battleBtBkgd_mc"));
+	var n = "battle03_bt";
+	_g.push(ASAny.leer(ASAny.leer(v,n),"battleBtBkgd_mc"));
+	var fondos = _g;
+	var s = null;
+	var lista = false;
+	var hacer = function() {
+		var r = null;
+		var _g = 0;
+		while(_g < fondos.length) {
+			var d = fondos[_g];
+			++_g;
+			var b = d.getBounds(g);
+			r = r == null ? b : r.union(b);
+		}
+		var k = 2.0;
+		var t = new openfl_display_BitmapData(Math.ceil(r.width * k),Math.ceil(r.height * k),true,0);
+		var _g = 0;
+		while(_g < fondos.length) {
+			var d = fondos[_g];
+			++_g;
+			var a = new openfl_geom_Matrix();
+			var o = d;
+			while(o != g) {
+				a.concat(o.get_transform().get_matrix());
+				o = o.parent;
+			}
+			a.translate(-r.x,-r.y);
+			a.scale(k,k);
+			t.draw(d,a);
+		}
+		s = new openfl_display_Bitmap(t,1,true);
+		s.set_x(r.x);
+		s.set_y(r.y);
+		s.set_scaleX(s.set_scaleY(1 / k));
+		s.set_filters(f);
+		g.addChildAt(s,0);
+	};
+	g.addEventListener("enterFrame",function(_) {
+		var fija = !rte_Clasico.puesto && fondos[0].get_visible() && fondos[2].get_visible();
+		if(fija == lista) {
+			return;
+		}
+		lista = fija;
+		if(fija && s == null) {
+			hacer();
+		}
+		if(s != null) {
+			s.set_visible(fija);
+		}
+		g.set_filters(fija ? [] : f);
+	});
 };
 var rte_Tamano = function() { };
 $hxClasses["rte.Tamano"] = rte_Tamano;
@@ -342067,7 +343638,7 @@ rte_reglas_Reglas.pause_current_battle = function() {
 	var player_units = null;
 	var record = null;
 	context = rte_reglas_Reglas.current_battle_context();
-	if(context == null || !rte_reglas_P.en(rte_reglas_P.attr(context,"kind"),["campaign","survival"])) {
+	if(context == null || !rte_reglas_P.en(rte_reglas_P.attr(context,"kind"),["campaign","survival","invasion"])) {
 		return null;
 	}
 	if(!rte_reglas_P.v(rte_reglas_P.attr(context,"player_fleet")) || !rte_reglas_P.v(rte_reglas_P.get(rte_reglas_P.item(rte_reglas_Reglas.session,"fleets"),rte_reglas_P.attr(context,"player_fleet")))) {
@@ -344654,9 +346225,11 @@ rte_reglas_Visitas.llego = function(uid,x) {
 	rte_reglas_Visitas.traida = true;
 	rte_reglas_Visitas.islaDe = uid;
 	rte_reglas_Visitas.isla = x;
+	rte_reglas_Visitas.invasiones = rte_Invasiones.deLaIsla(x == null ? null : x.invasiones);
 	if(x == null) {
 		return;
 	}
+	rte_Invasiones.llegoIsla(uid);
 	var a = Reflect.field(rte_reglas_Reglas.allies,uid);
 	if(a == null) {
 		return;
@@ -344673,16 +346246,28 @@ rte_reglas_Visitas.llego = function(uid,x) {
 	}
 };
 rte_reglas_Visitas.ajenas = function() {
-	if(!rte_reglas_Visitas.ayudando || rte_reglas_Visitas.isla == null) {
+	if(rte_reglas_Visitas.isla == null) {
 		return [];
 	}
-	var tmp = rte_reglas_P.ent(rte_reglas_Visitas.islaDe);
-	return [{ user_object : { visitorHelpRequests : { }, userInfo : { player : { uid : tmp, playerResourceType : rte_reglas_Visitas.isla.recurso}, world : { objects : rte_reglas_Visitas.isla.objects}}}}];
+	var tmp = { invaders : rte_reglas_Visitas.invasiones};
+	var tmp1 = rte_reglas_P.ent(rte_reglas_Visitas.islaDe);
+	return [{ user_object : { pvp : tmp, visitorHelpRequests : { }, userInfo : { player : { uid : tmp1, playerResourceType : rte_reglas_Visitas.isla.recurso}, world : { objects : rte_reglas_Visitas.isla.objects}}}}];
+};
+rte_reglas_Visitas.invasionesIsla = function() {
+	if(rte_reglas_Visitas.isla == null) {
+		return null;
+	} else {
+		return rte_reglas_Visitas.invasiones;
+	}
 };
 rte_reglas_Visitas.antes = function(p) {
 	var d = p.params;
 	rte_reglas_Visitas.ayudando = false;
 	rte_reglas_Visitas.energia = -1;
+	var pelea = rte_Invasiones.antes(Std.string(p.functionName),d);
+	if(pelea != null) {
+		return pelea;
+	}
 	switch(Std.string(p.functionName)) {
 	case "EandaService.entrega":
 		if(rte_reglas_Visitas.respuestas.length > 0) {
@@ -344733,6 +346318,10 @@ rte_reglas_Visitas.antes = function(p) {
 		break;
 	case "WorldService.performAction":
 		var x = d[2] == null ? null : d[2][0];
+		if(x != null && d[0] == "staffPosition" && x.costo > 0) {
+			var j = rte_reglas_Reglas.session.user_object.userInfo.player;
+			j.cash = Math.max(0,j.cash - x.costo);
+		}
 		if(x == null || x.neighborID == null) {
 			return null;
 		}
@@ -344944,6 +346533,7 @@ rte_reglas_Visitas.alDia = function() {
 	}
 };
 rte_reglas_Visitas.tras = function(que,datos,r) {
+	rte_Invasiones.tras(que,datos,r);
 	if(rte_reglas_Visitas.energia >= 0) {
 		var info = rte_reglas_Reglas.session.user_object.userInfo;
 		var gasto = rte_reglas_Visitas.energia - info.player.energy;
@@ -346641,7 +348231,7 @@ transactions_TBuyCrewRepelPosition.prototype = $extend(engine_transactions_Trans
 		return this.m_cost;
 	}
 	,perform: function() {
-		this.signedCall("PVPService.buyCrewRepelPosition",[this.m_invaderID]);
+		this.signedCall("PVPService.buyCrewRepelPosition",[this.m_invaderID,this.m_cost]);
 	}
 	,onComplete: function(param1) {
 		engine_transactions_Transaction.prototype.onComplete.call(this,param1);
@@ -351827,6 +353417,7 @@ var transactions_TStaffPosition = function(param1,param2,param3) {
 	this.m_cost = 0;
 	this.m_params = { };
 	ASAny.___set(this.m_params,"index",param2);
+	ASAny.___set(this.m_params,"costo",param3);
 	this.m_cost = param3;
 	transactions_TWorldState.call(this,param1);
 };
@@ -379679,12 +381270,24 @@ resources_FontMapperLatin.FuturaStdCondExtraBdEmbed = resources_FontMapperLatin_
 resources_FontMapperLatin.FUTURA_CONDEXTBD_FONT = "FuturaStdCondExtraBdEmbed";
 resources_FontMapperLatin.fontMappings = { "CCSmash" : { "name" : "CCSmashEmbed", "embeds" : true}, "CCSmash Regular" : { "name" : "CCSmashEmbed", "embeds" : true}, "Futura Std Heavy" : { "name" : "FuturaStdHeavyEmbed", "embeds" : true}, "Futura Std Medium" : { "name" : "FuturaStdMediumEmbed", "embeds" : true}, "FuturaStd-Medium" : { "name" : "FuturaStdMediumEmbed", "embeds" : true}, "Futura Std Condensed ExtBd" : { "name" : "FuturaStdCondExtraBdEmbed", "embeds" : true}, "Futura Std Extra Bold Condensed" : { "name" : "FuturaStdCondExtraBdEmbed", "embeds" : true}, "_sans" : { "name" : "Arial", "embeds" : false}, "Arial" : { "name" : "Arial", "embeds" : false}};
 resources_PostLoadManager.__hecho_instance = false;
+rte_Adelantar.guardados = [];
+rte_Adelantar.vistos = new haxe_ds_StringMap();
+rte_Adelantar.cola = [];
+rte_Adelantar.andando = false;
+rte_Adelantar.isla = null;
+rte_Adelantar.VALE = 45000;
 rte_Amigos.actuales = [];
 rte_Amigos.fotos = new haxe_ds_StringMap();
 rte_Amigos.pendientes = 0;
 rte_Amigos.tarjeta = null;
 rte_Amigos.globo = null;
 rte_Amigos.firma = null;
+rte_Chat.boton = null;
+rte_Chat.globos_ = [];
+rte_Chat.redondo = null;
+rte_Chat.anchoRedondo = 0;
+rte_Chat.cuantos = 0;
+rte_Chat.ANCHO = 52.0;
 rte_Clases.alias = new haxe_ds_StringMap();
 rte_Clasico.MEMORIA = "empires_hud";
 rte_Clasico.F = 0.463;
@@ -379700,6 +381303,10 @@ rte_Clasico.PIEZAS = ["marco_izq","marco_med","marco_der","bandera","chat","stor
 rte_ConexionAmf.tiempo = 0;
 rte_ConexionAmf.cola = [];
 rte_ConexionAmf.esperando = false;
+rte_Cuadros.origen = new openfl_geom_Point(0,0);
+rte_Cuadros.limitado = false;
+rte_Cuadros.gasto = 0.0;
+rte_Cuadros.avisado = false;
 rte_Editor.AZUL = "#7fb4ff";
 rte_Editor.abridor = null;
 rte_Editor.capa = null;
@@ -379716,6 +381323,15 @@ rte_Guia.fuera = 0;
 rte_Guia.salio = false;
 rte_Idioma.datos = null;
 rte_Idioma.leido = false;
+rte_Invasiones.PULSO = 15000;
+rte_Invasiones.RINTENTO = 3000;
+rte_Invasiones.FLOTA = "FleetName";
+rte_Invasiones.activa = null;
+rte_Invasiones.rechazo = null;
+rte_Invasiones.permitida = false;
+rte_Invasiones.reloj = null;
+rte_Invasiones.sufro = new haxe_ds_StringMap();
+rte_Invasiones.hago = new haxe_ds_StringMap();
 rte_Nitido.VECES = 4;
 rte_Nitido.CARPETA = "acceso/nitido/";
 rte_Nitido.internas = [273,276,281,284,289,296,307,310,315,318,323,364,413,418,425,432];
@@ -379728,6 +381344,7 @@ rte_Pantalla.corrido = new haxe_ds_ObjectMap();
 rte_PeleaConAmigos.ANCHO = 660.0;
 rte_PeleaConAmigos.FILA = 84.0;
 rte_PeleaConAmigos.ARRIBA = 206.0;
+rte_Refuerzos.DIA = 86400;
 rte_Tamano.MEMORIA = "eanda_tamanos";
 rte_Tamano.BARRA = 168.0;
 rte_Tamano.barras = ["arriba","botones","promos","misiones","amigos","acciones","avisos","combate"];
@@ -379850,6 +381467,7 @@ rte_reglas_Visitas.isla = null;
 rte_reglas_Visitas.islaDe = null;
 rte_reglas_Visitas.traida = false;
 rte_reglas_Visitas.ayudando = false;
+rte_reglas_Visitas.invasiones = { };
 rte_reglas_Visitas.energia = -1;
 rte_reglas_Visitas.respuestas = [];
 sound_ButtonSound.buttonSounds = new rte_Diccionario(false);
