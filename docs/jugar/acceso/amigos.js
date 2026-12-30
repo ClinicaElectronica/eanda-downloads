@@ -49,8 +49,8 @@ var Amigos = (function() {
 		NEIGHBOR_REQUEST_NOT_PENDING: ['La solicitud ya no está pendiente.', 'The request is no longer pending.'],
 		SELF_NEIGHBOR_NOT_ALLOWED: ['Ese es tu propio código.', 'That is your own code.'],
 		RATE_LIMITED: ['Muchas acciones seguidas. Espera un minuto.', 'Too many actions in a row. Wait a minute.'],
-		NO_ES_AMIGO: ['Ya no son amigos.', 'You are no longer friends.'],
-		SIN_ISLA: ['Tu amigo todavía no tiene una isla en esta versión del juego.', 'Your friend does not have an island in this version of the game yet.'],
+		NO_ES_AMIGO: ['Esa isla ya no está en tu lista.', 'That island is no longer on your list.'],
+		SIN_ISLA: ['Ese jugador todavía no tiene una isla en esta versión del juego.', 'That player does not have an island in this version of the game yet.'],
 		EDIFICIO_NO_GUARDADO: ['El edificio todavía no está guardado. Intenta de nuevo en un momento.', 'The building is not saved yet. Try again in a moment.'],
 		PEDIDO_NO_VALIDO: ['El servidor todavía no recibe este pedido.', 'The server does not take this request yet.'],
 		LIMITE_PRISA: ['Ya pediste ayuda para este edificio. Espera 24 horas.', 'You already asked for help with this building. Wait 24 hours.'],
@@ -58,7 +58,7 @@ var Amigos = (function() {
 		PEDIDO_NO_PENDIENTE: ['La solicitud ya no está pendiente.', 'The request is no longer pending.'],
 		NIVEL_INSUFICIENTE: ['Las invasiones se abren cuando los dos son nivel 6.', 'Invasions open when both of you are level 6.'],
 		YA_INVADES: ['Ya tienes una invasión en esa isla.', 'You already have an invasion on that island.'],
-		ESPERA_REPELIDA: ['Tu amigo te expulsó hace poco. Espera 4 horas para volver a invadirlo.', 'Your friend repelled you recently. Wait 4 hours to invade again.'],
+		ESPERA_REPELIDA: ['Te expulsó hace poco. Espera 4 horas para volver a invadirlo.', 'You were repelled recently. Wait 4 hours to invade again.'],
 		LIMITE_INVASIONES: ['Ya tienes 5 invasiones a la vez, que es el máximo.', 'You already have 5 invasions at once, which is the limit.'],
 		ISLA_OCUPADA: ['Esa isla ya tiene todas las ocupaciones que permite su nivel.', 'That island already has all the occupations its level allows.'],
 		ZONA_OCUPADA: ['Otro jugador ya ocupa esa zona.', 'Another player already occupies that area.'],
@@ -96,10 +96,24 @@ var Amigos = (function() {
 			var n = datos.recibidas.length;
 			if (!raiz && n > habia && window.EANDA_AVISO) window.EANDA_AVISO(n == 1 ? t('Tienes una solicitud de un jugador.', 'You have a request from a player.') : t('Tienes ' + n + ' solicitudes de otros jugadores.', 'You have ' + n + ' requests from other players.'));
 			traerFotos();
+			await leerRivales();
 			if (b.ok && b.datos) entregar(b.datos);
 		} else falla = r.mensaje;
 		pintarLista();
 		return r;
+	}
+
+	// ---------- rivales ----------
+	var rivales = [], rivalesHora = 0;
+	/** Islas de desconocidos de nivel parecido e islas del juego. El servidor las va cambiando; se consultan cada 5 minutos y al terminar una invasion. **/
+	async function leerRivales(ya) {
+		if (!ya && Date.now() - rivalesHora < 300000) return;
+		rivalesHora = Date.now();
+		var r = await Nube.rpc('empires_rivales');
+		if (!r.ok || !r.datos || !Nube.activa()) { if (r.red || r.estado == 429) rivalesHora = Date.now() - 240000; return; }
+		rivales = lista(r.datos.rivales);
+		avisar();
+		traerFotos();
 	}
 
 	// ---------- fotos ----------
@@ -118,14 +132,14 @@ var Amigos = (function() {
 	async function traerFotos() {
 		if (bajando.va) return;
 		bajando.va = true;
-		var todos = datos.amigos.map(function(e) { return ['eanda_avatar_get', e]; }).concat(datos.recibidas.concat(datos.enviadas).filter(function(e) { return !e.pedido; }).map(function(e) { return ['eanda_pending_avatar_get', e]; }));
+		var todos = datos.amigos.map(function(e) { return ['eanda_avatar_get', e]; }).concat(datos.recibidas.concat(datos.enviadas).filter(function(e) { return !e.pedido; }).map(function(e) { return ['eanda_pending_avatar_get', e]; })).concat(rivales.filter(function(e) { return !e.bot; }).map(function(e) { return ['empires_rival_foto', e]; }));
 		for (var i = 0; i < todos.length; i++) {
 			var e = todos[i][1], f = fotos[e.id];
 			if (!e.foto) { delete fotos[e.id]; continue; }
 			if (f && f.de == e.foto) continue;
-			var r = await Nube.rpc(todos[i][0], { _player_id: e.id });
+			var r = await Nube.rpc(todos[i][0], todos[i][0] == 'empires_rival_foto' ? { _jugador: e.id } : { _player_id: e.id });
 			if (!Nube.activa()) break;
-			if (r.ok && r.datos) { fotos[e.id] = { de: e.foto, c: lienzo(r.datos.avatar) }; if (todos[i][0] == 'eanda_avatar_get') avisar(); pintarLista(); }
+			if (r.ok && r.datos) { fotos[e.id] = { de: e.foto, c: lienzo(r.datos.avatar) }; if (todos[i][0] != 'eanda_pending_avatar_get') avisar(); pintarLista(); }
 			else if (r.red || r.estado == 429) break;
 		}
 		bajando.va = false;
@@ -426,11 +440,12 @@ var Amigos = (function() {
 	}
 
 	// ---------- visitas, ayudas, personal y piezas ----------
-	function dueno(uid) { return datos.amigos.filter(function(e) { return numero(e.id) == uid; })[0] || null; }
+	function dueno(uid) { return datos.amigos.concat(rivales).filter(function(e) { return numero(e.id) == uid; })[0] || null; }
 	/** Isla de un amigo. Devuelve null si no se pudo; el aviso ya se mostro, salvo al adelantarla (callado). **/
 	async function visitar(uid, callado) {
 		var e = dueno(uid), r = e && await pedir('empires_visita', { _jugador: e.id });
-		if (!r || !r.ok || !r.datos || !r.datos.partida || !r.datos.partida.objects) { if (!callado) avisoJuego(r && r.mensaje || t('No se pudo abrir la isla de tu amigo.', "Your friend's island could not be opened.")); return null; }
+		if (r && r.ok && r.datos && r.datos.bot && window.EANDA_ISLA) { var q = window.EANDA_ISLA(r.datos.bot, r.datos.nivel); q.invasiones = (r.datos.invasiones || []).map(pelea); return q; }
+		if (!r || !r.ok || !r.datos || !r.datos.partida || !r.datos.partida.objects) { if (!callado) avisoJuego(r && r.mensaje || t('No se pudo abrir esa isla.', 'That island could not be opened.')); return null; }
 		var p = Nube._desdoblar({ partida: r.datos.partida, comun: r.datos.comun || [] }), yoUid = numero(yo().id);
 		// En la isla del amigo yo aparezco con mi numero; dentro de mi juego soy el jugador 1.
 		p.objects.forEach(function(o) { if (Array.isArray(o.crewInfo)) o.crewInfo = o.crewInfo.map(function(c) { return String(c) == yoUid ? '1' : String(c) == '1' ? uid : c; }); });
@@ -487,6 +502,7 @@ var Amigos = (function() {
 		// El aviso de que el combate sigue no puede quedarse esperando: a los 8 segundos cuenta como sin conexion.
 		if (accion == 'pulso') r = Promise.race([r, new Promise(function(f) { setTimeout(function() { f({ ok: false, red: true }); }, 8000); })]);
 		r = await r;
+		if (accion == 'fin' && r.ok) setTimeout(function() { leerRivales(true); }, 4000);
 		return { ok: !!r.ok, red: !!r.red || r.estado >= 500, limite: !!r.limite, mensaje: r.mensaje || '', datos: r.ok && r.datos ? pelea(r.datos) : null };
 	}
 	/** Al volver a entrar con un combate abierto, el tiempo no corre mientras el juego carga (como mucho 4 minutos). **/
@@ -541,7 +557,9 @@ var Amigos = (function() {
 	/** La barra de amigos y el numero de solicitudes en la tarjeta de invitar. **/
 	function avisar() {
 		if (!window.EANDA_AMIGOS) return;
-		window.EANDA_AMIGOS(datos.amigos.map(function(e) { return { uid: numero(e.id), nombre: e.nombre || imperio(e), imperio: imperio(e), nivel: e.nivel | 0 || 1, corazon: e.corazon | 0, imagen: imagen(e.id), foto: fotos[e.id] && fotos[e.id].c || null }; }), datos.recibidas.length);
+		function carta(rival) { return function(e) { return { uid: numero(e.id), nombre: e.nombre || imperio(e), imperio: imperio(e), nivel: e.nivel | 0 || 1, corazon: e.corazon | 0, imagen: imagen(e.id), foto: fotos[e.id] && fotos[e.id].c || null, rival: rival, bot: e.bot | 0, ocupantes: e.ocupantes | 0 }; }; }
+		var amigos = datos.amigos.map(carta(false)), ya = datos.amigos.map(function(e) { return e.id; });
+		window.EANDA_AMIGOS(amigos.concat(rivales.filter(function(e) { return ya.indexOf(e.id) < 0; }).map(carta(true))), datos.recibidas.length);
 	}
 	/** El juego llama aqui cuando la isla ya abrio. **/
 	function empezar() {

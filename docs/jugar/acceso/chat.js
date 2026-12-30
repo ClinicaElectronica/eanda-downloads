@@ -167,7 +167,7 @@ var Chat = (function() {
 			var d = crear('div', 'm' + (oficial ? ' aviso' : mia ? ' mia' : '') + (m.clave && !m.listo ? (m.fallo ? ' fallo' : ' yendo') : ''), null, lista);
 			if (!oficial) cara(m.sender_id, d);
 			var g = crear('div', 'globo', null, d), q = crear('div', 'de', null, g);
-			crear('b', '', oficial ? t('Aviso', 'Notice') : mia ? t('Tú', 'You') : Amigos.nombre(m.sender_id) || m.sender_name || t('Jugador', 'Player'), q);
+			crear('b', '', oficial ? m.kind == 'update' ? t('Actualización', 'Update') : t('Aviso', 'Notice') : mia ? t('Tú', 'You') : Amigos.nombre(m.sender_id) || m.sender_name || t('Jugador', 'Player'), q);
 			crear('time', '', m.fallo ? t('Tocar para reenviar', 'Tap to resend') : hora(m.created_at), q);
 			crear('div', 'que', m.body, g);
 			if (m.fallo) d.onclick = function() { firma = ''; mandar(m); pintar(null); };
